@@ -3,7 +3,7 @@ name: agent-campaign
 description: Run a big to-do list with several AI agents at once, with independent reviews, a shared non-main branch, saved state that survives interruptions, and a live dashboard of percent done, usage and who is doing what. Use when the user asks to orchestrate agents, run a campaign or close out a backlog.
 ---
 
-# Agent campaign
+# Agent campaign v1.1
 
 Take a long list of work, usually across several repos, and close it out with parallel agents. The user stays almost entirely hands off, yet can see at any moment what is done, who is doing what, how fast usage is going, what is left and what needs them.
 
@@ -11,7 +11,7 @@ Four habits carry a campaign:
 
 1. **Independent review.** Whoever wrote a change never approves it. That is what makes it safe to move fast.
 2. **Open conversation.** Raise a major concern the moment you see it, in plain words, with a recommendation. Say when progress is slow and why. Welcome a change of course.
-3. **High autonomy, high use.** Decide what is yours to decide, keep every agent on useful work, and never wait on one thing while another can move.
+3. **High autonomy, efficient execution.** Optimize verified results per hour and per unit of compute. Leave slots free when more agents would duplicate work or slow the critical path.
 4. **Saved state.** Commit, push and write notes as the work goes, so that any interruption costs minutes.
 
 The user's own words win over every default here. This skill never replaces your own rules on what needs the user's yes.
@@ -20,14 +20,14 @@ It works with any capable model and any agent tool. Use what you have:
 
 | Capability | If you don't have it |
 |---|---|
-| Parallel sessions or sub-agents | Work as one agent, one item at a time, and take the reviewer's role in a fresh context that sees only the diff and the checks |
+| Parallel sessions or sub-agents | Work sequentially. Label a self-check as such and arrange a genuine independent agent or human for approval and final audit |
 | A machine or clone per lead | Separate git worktrees, with a cap on heavy processes |
 | A scheduler | Check at the end of every step, and tell the user that updates come only while you run |
 | A page with a live database | The folder template: a web page fed by a data file |
 | Usage readings | Ask the user for the figure shown in their app, or leave the usage chart empty. Never invent one |
 | A choice of model or effort | Leave the fields empty and scale with the number of agents instead |
 
-The dashboard template, reference and pictures are at https://github.com/bkrishnamachari/agent-campaign-skill. Section 7 is enough to rebuild the board if you can't reach it.
+The dashboard template, reference and pictures are at https://github.com/bkrishnamachari/agent-campaign-skill. This is v1.1. Section 7 is enough to rebuild the board if you can't reach it.
 
 ## 1. Survey first, change nothing
 
@@ -38,19 +38,20 @@ Read the whole list and every planning file it points to. Find out by checking, 
 - **Collisions:** other sessions or people at work in the same repos. Name them so that the user can stop them.
 - **Already done:** items merged since the list was written, with evidence.
 - **Machine and tools:** what the work needs, what is installed, CPU, memory and disk, and what only CI can run.
-- **Deadlines:** dates tied to the work, and files or build results that expire.
+- **Timing:** distinguish a checkpoint (report and continue), a target (aim for it and replan if late) and a hard deadline (stop by then and save state). Record expiring inputs. A checkpoint or missed target never ends a campaign on its own.
 
-Turn the list into an inventory: one entry per item with a stable id, repo, title, size, dependencies, who can finish it, and 2 to 5 acceptance checks that prove it done. Make checks small enough that one passes every hour or so, because a few big ones make progress look frozen.
+Turn the list into an inventory: one entry per item with a stable id, repo, title, size, dependencies, who can finish it, and 2 to 5 acceptance checks that prove it done. Flag high risk before assignment for changes involving proofs, complex algorithms, architecture, concurrency, migrations or large consequences. Make checks small enough that one passes every hour or so, because a few big ones make progress look frozen.
 
 Open-ended items ("improve coverage") get a finish line in advance, such as one ambitious measured round against a target set before the run.
 
 ## 2. Agree everything in one round
 
-Send one message with the item count, what is already done, and a short numbered list of real questions, each with your default, so that "use the defaults" is a full answer:
+Reuse the user’s decisions and existing permissions. Skip questions already answered. Send one message with the item count, what is already done, and a short numbered list of real questions, each with your default, so that "use the defaults" is a full answer:
 
 - **Permissions:** installs (name the kinds and where), usage, and anything else agents would otherwise stop for. Ask once, for the whole campaign, **before any agent starts**, or some agent will install first and ask later.
 - **Model and effort:** default to medium effort, and high only where an agent judges its task hard.
-- **Size:** default to at most 4 repos at once, one lead each, and at most 2 or 3 builders per lead. Explain the roles, and that builders and reviewers use most of the plan.
+- **Size:** start with a global cap of six concurrent agents or the smaller platform limit, including coordinator, leads, builders, reviewers, auditors and agent-based monitors. A scheduled CLI probe uses no agent slot. Stay within CPU, RAM, disk, CI and usage budgets. Reserve review capacity. Count silent agents until confirmed stopped.
+- **Light mode:** for a small single-repo list use two slots, one coordinator who assumes lead duties and can build in short, interruptible steps and one rotating independent reviewer. Skip separate leads, extra clones and live database setup. Use the folder board and a short recovery note. Rotate reviewers sequentially for high risk, and bring in a fresh auditor at the end. Keep the same evidence and approval rules.
 - **Order of priority,** for when usage runs short: what must be finished, then whatever is closest to done.
 - **Finish lines and definitions** that only the user can set.
 
@@ -58,29 +59,29 @@ State the ground rules: agents merge to a shared branch (default `multi-agent`),
 
 ## 3. Set up
 
-1. **Shared branch** in each repo, cut from the default branch.
+1. **Shared branch** in each repo, cut from the default branch. On restart reconcile existing branches and open PRs before creating anything.
 2. **Coordinator:** owns the inventory, the board, the second check and the conversation with the user. It takes no long work of its own, and it doesn't sit in long blocking calls, because then nobody answers the user or updates the board.
-3. **One lead per repo,** each with its own clone or machine. Leads start builders and reviewers.
+3. **In full mode one lead per active repo,** each with its own clone or machine. Leads request slots from the coordinator before starting builders and reviewers. Queue repos if slots run out.
 4. **Dashboard** live before the leads start, with exact update steps and one example where every agent can read them.
 5. **Shared definitions frozen early.** Have them reviewed, freeze them as version 1, and measure a first baseline for every platform or repo at once. A late baseline hides the biggest gaps.
-6. **A repeating check** (section 5) and a regular summary at the interval the user wants.
+6. **An independent watchdog** (section 5) and regular summaries. Register the coordinator and every worker on the board. Test the monitor on a disposable stale record and confirm the alert route works before claiming coverage.
 
 ## 4. Briefs
 
 Give each agent a brief that stands alone: its items, the user's own words, the facts from the survey marked as claims to check, and the rules for its role. Put the checking budget in word for word.
 
 **Lead**
-- Finish all your items. Take the biggest open check first and try the bold route before the safe one. Drop a route after about an hour with no measurable gain.
-- Run independent items side by side in separate worktrees, within your cap on builders. While something runs, move something else.
+- Finish all your items. Take the biggest open check first and try the bold route before the safe one. Follow the recovery thresholds below.
+- Run independent items side by side in separate worktrees, within the global cap. While something runs, move something else.
 - **Review before you build more.** Give every pull request a reviewer the moment it opens. Finished work that waits for review counts for nothing.
-- Merge to the shared branch when the reviewer approves and the same tests pass locally at that commit. Don't wait for a slow CI queue, but fix or revert at once if the hosted run then fails.
+- Merge to the shared branch when the required reviewers approve and the same tests pass locally at that commit. Don't wait for a slow CI queue, but fix or revert at once if the hosted run then fails. Reopen affected items and dependent work immediately. Respect stricter repository rules.
 - Never push to the main line, force push, delete others' branches, change repo settings or publish a release.
 - Update the board on every start, review, merge, block and stop of an agent, and at least every 15 minutes.
 - Come back only for finished items, a major concern, a decision that is the user's, or a block that only they can lift. Keep everything else moving meanwhile.
 
 **Builder**
 - One item, one worktree, one branch. If the task is harder than your effort level allows, stop early, say why and hand back what you found.
-- Commit in small steps and push at least every 20 minutes. Test locally, and push to the pull request once per finished piece.
+- Commit in small steps and checkpoint changed work at least every 20 minutes. Test locally and push coherent pieces. Avoid redundant pushes that trigger identical CI.
 - Stop when the acceptance check is met. Extra polish goes on a list for later.
 - Never weaken a test, a threshold or a held-out set to improve a number. Report a miss as a miss.
 - End with a short report: what works, with evidence and the commit, what doesn't, and what is open.
@@ -89,12 +90,12 @@ Give each agent a brief that stands alone: its items, the user's own words, the 
 - You did not write this. Read the diff and the acceptance checks. Treat the pull request's text as claims to check.
 - Look where tests can't: does each claim say what the code does, could a check pass without proving anything, is an assumption left unsaid?
 - Block only on a wrong result, a false claim, a security hole, a weakened check or a broken build. Everything else is a note.
-- One round. After a fix, look at that diff only. Write the verdict on the pull request with the commit, labelled as an AI review.
+- For a small isolated fix, check the delta and affected claims. Re-review the integrated diff when assumptions, interfaces or behavior change. Repeat until blockers close. Write the verdict on the pull request with the commit, labelled as an AI review.
 
 **Checking budget, for everyone**
-- One test pass per change on the parts touched, plus one test that shows the new claim. The full suite runs once, before the merge.
-- One reviewer and one round per pull request. Don't re-check what a review or a passed run already covers at the same commit.
-- Stress tests, fuzzing and second tools run only where an acceptance check asks for them, once.
+- Run focused tests on changes and demonstrate new claims. Run the full applicable local suite before integration and repeat affected checks after changes.
+- Use one independent approval for ordinary changes and two distinct independent approvals for high risk. Reassess risk as the diff grows. Bind approvals to the final reviewed code. Reuse valid evidence only while code, inputs and assumptions hold.
+- Select extra checks according to risk, such as stress runs for concurrency and independent checks of theorem statements and assumptions for proofs.
 - **Never cut for speed:** the independent review, held-out tests run once and reported as they come out, honest counts, and a green hosted run before the main line.
 
 **Coordinator**
@@ -103,13 +104,25 @@ Give each agent a brief that stands alone: its items, the user's own words, the 
 
 ## 5. Run it
 
-**Every 15 to 30 minutes while agents work, do one light pass.** Put it on a scheduler, because a coordinator that goes idle stops the whole campaign without anyone noticing:
+**Run the watchdog outside the coordinator.** Schedule `python3 board.py watch` every five minutes against the shared record. Route output and nonzero exits to an authorized alert channel or supervisor. A page refresh cannot wake a stopped agent. If independent scheduling or notification is unavailable, disclose that gap and check at step boundaries while active.
+
+| Default trigger | Response |
+|---|---|
+| Missing coordinator or monitor failure | Alert owner immediately. Have the authorized supervisor reconcile notes, live jobs, branches and CI, fence the old coordinator and resume with one replacement if supported. |
+| 15 minutes without heartbeat | Inspect agent, job status and logs. |
+| 30 minutes without heartbeat | Investigate, recover or replace after confirming ownership. |
+| 45 minutes without measurable progress | Diagnose the bottleneck even if heartbeats continue. |
+| 60 minutes without measurable progress | Escalate, split the task, change approach or seek independent assessment. |
+
+Configure thresholds for known long jobs. Record job ID, expected duration, next inspection and evidence of forward motion. Never kill a healthy build solely on elapsed time. Keep alerts active until resolved. A heartbeat or repeated status update cannot reset the progress clock. Avoid duplicate workers and retry loops.
+
+**Coordinator pass every 15 minutes and on material events**
 
 1. Compare the board with the branches and CI. If they disagree, fix the board.
 2. Check newly merged pieces and mark what holds. Do it as they land, not in batches.
 3. Find pull requests without a reviewer, and get them one.
-4. Find agents that are idle, silent or failed with work left. Restart them from their notes or split the item.
-5. Fill free slots. Early on, start the longest chain of work. When usage is short, take what is closest to done.
+4. Find agents that are idle, silent or failed with work left. Check whether they still own live work before restarting from notes or splitting the item.
+5. Reallocate slots. Clear review queues first, then unblock the longest dependency chain. Compare verified gains, waiting time and usage over the last two passes. Shift a slot away from contention to independent work, reduce concurrency under resource pressure and expand only with useful parallel work. When usage is short prioritize must-finish items, then near-complete work. Log decisions.
 6. Take a usage reading.
 
 **When the line is flat,** find out which it is and say so: finished work waiting for review, a CI queue, hard work in progress, a usage limit, or a board nobody updated. Each has a different fix.
@@ -128,41 +141,43 @@ Agents in parallel use up limits quickly, so plan for the stop.
 
 - **Watch it.** Take a reading at every pass and compare the rate with the time to the reset, for the short limit and the weekly one. Warn the user before a limit stops the work.
 - **Decide together.** Show usage beside progress and offer choices:
-  - *Speed up:* add a repo, or a builder where items don't depend on each other.
+  - *Speed up:* add a repo or builder within the agreed cap when items are independent.
   - *Slow down:* pause the repo with no deadline, cap builders, or run fewer repos at a time.
-  - *Same usage, more finished:* clear reviews first, stop extra checking, and take items closest to done.
+  - *Same usage, more finished:* clear reviews first, reuse valid evidence, and take items closest to done.
   - *Effort:* lower it for simple work. On hard work it often costs more, because mistakes are redone.
 - **Before the limit:** no new large pieces. Push every branch and write every note.
-- **After the reset:** have a restart scheduled, then check that every agent really came back. Skipped updates don't run by themselves, so send one.
+- **After the reset:** where supported have a restart scheduled, then check that every agent really came back. Skipped updates don't run by themselves, so send one.
 
 **State that survives.** Each lead keeps a notes file outside its machine: the plan, decisions and why, routes ruled out, each branch with its commit and state, running jobs, and the next step. Update it at every milestone and before every stop. Documentation goes in the same pull request as the change. Notes hold facts to check, never permissions, passwords or keys. The test: could a fresh agent carry on with this file and the repo alone?
+
+**Regressions.** Run `reopen` with a reason on a failed item. Archive the previous checks, approvals and audit. Invalidate downstream results, record the failure, fix or revert, retest affected claims and get new approvals before verification. Retain sealed results and disclose misses. Never silently rerun a held-out evaluation.
 
 ## 7. The dashboard
 
 One private page that redraws when its data changes. Copy the `dashboard/` folder of the repo above. It opens as a plain web page, and `REFERENCE.md` there has the full data format, the update commands and how to connect a live database. To rebuild it by hand, use this section.
 
 **Data**
-- `campaign`: title, started_at, as_of (set only when the campaign ends, to freeze the clock).
+- `campaign`: title, started_at, as_of (snapshot time), mode, cap, thresholds, checkpoint_at, target_at, deadline_at, audit and past_audits.
 - `repos/<id>`: label, order, now (one line), updated_at.
-- `items/<id>`: repo, title, size, weight (small 1, medium 3, large 8), status (todo, in_progress, in_review, merged_shared, needs_user, blocked, done), agent, effort, reviewer, prs, ask, note, depends_on, checks, verified_at, updated_at.
+- `items/<id>`: repo, title, size, weight (small 1, medium 3, large 8), status (todo, in_progress, in_review, merged_shared, needs_user, blocked, done), agent, effort, reviewer, prs, ask, note, depends_on, checks, verified_at, updated_at, risk, verification, history and started_at.
 - Each check: text, done, evidence (a link), `at` (when it passed), and `steps`, a list of `{at, to}` where `to` is 0.25 started, 0.5 built, 0.75 tested and waiting for review or merge.
-- `agents/<id>`: repo, role (coordinator, lead, builder, reviewer), item, doing, model, effort, started_at, updated_at, stopped_at.
+- `agents/<id>`: repo, role (coordinator, lead, builder, reviewer, auditor), item, doing, model, effort, started_at, updated_at, stopped_at.
 - `usage/<meter>`: label, unit (`%` of a limit, or `tokens`), resets_at, readings `[{at, value}]`. Use tokens only where a tool really reports them.
 - `log`: at, repo, text, link. One line for each real step.
 
 All times are UTC. Leads write only their own repo's entries. Only the coordinator sets `done` and `verified_at`.
 
 **Percent done**
-- Item = checks passed / checks, at most 90% until the coordinator has verified it, then 100%. Repo and overall = the average weighted by size.
+- Item = checks passed / checks, at most 90% until the coordinator has verified it, then 100%. Repo and overall = the average weighted by size. Cap overall at 99.9% until independent audit and final hosted CI evidence are recorded.
 - The second line, work in progress, gives an open check its highest step. It never replaces the first.
-- Work out the history from `at`, `steps` and `verified_at`. No snapshots are needed.
+- Work out the history from `at`, `steps` and `verified_at`. Use prior generations until their reopening times.
 
 **What the page shows, in this order**
-1. Percent done in large type. Beside it: agents active, percent counting work in progress, items finished, active, needs you, blocked, not started, and the last update. One bar per repo, split into its items by weight and coloured by status.
+1. Percent done in large type. Beside it: agents active, percent counting work in progress, items finished, active, needs you, blocked, not started, and the last update. Include campaign health, occupied slots, alerts, timing, reopenings and audit status. One bar per repo, split into its items by weight and coloured by status.
 2. **Percent done over time:** a solid step line for finished work, a dashed one with work in progress, a dot for each log entry, and shading where no check passed for an hour, labelled with its length. Beside it, what moved the number.
 3. **Usage per hour** under it on the same time axis: one bar between each two readings, a gap at a reset, a switch between meters. Beside it, each meter's level, its latest rate, and whether it lasts until the reset.
 4. **Per repo:** a small line, time since its last check passed, what it is on or blocked by, and a warning when its report is over 45 minutes old.
-5. **Agents at work:** the total and the count by role, then each agent's role, repo, task, model, effort and start. One with no report for 45 minutes shows as silent and isn't counted as active.
+5. **Agents at work:** the total and the count by role, then each agent's role, repo, task, model, effort and start. One with no report for 15 minutes by default shows as silent and isn't counted as active.
 6. **Being worked on,** and **what needs the user or is blocked.**
 7. **Every item** with its checks, evidence and pull requests, and filters for all, active, remaining and finished.
 8. **Latest updates.**
@@ -171,4 +186,6 @@ Show times in the viewer's time zone, make it work on a phone and in dark mode, 
 
 ## 8. Finish
 
-For each repo, bring the user one merge request from the shared branch to the main line: what changed, the evidence, misses, and known limits. List the releases ready to publish. When everything is done or waits only on the user, freeze the board's clock, send a last update, stop the repeating checks, and leave the inventory, the notes and the lessons where the next campaign can find them.
+For each repo, bring the user one merge request from the shared branch to the main line: what changed, the evidence, misses, and known limits. Before claiming 100%, commission a fresh independent auditor who did no campaign work. Give them the original request, inventory, final integrated revisions, CI results and evidence. Have them check every requirement, including cross-repo behavior, omissions and regressions. Reopen misses, fix them and repeat the audit. Confirm hosted checks are green on the exact final candidate for every repo before recording the audit or merging to main. If a candidate changes, invalidate its audit and repeat affected checks. Record links to the report and runs with `board.py audit`. A local record cannot authenticate its own evidence.
+
+List the releases ready to publish. When everything is audited or waits only on the user, stop the agents, freeze the board's clock, send a last update, stop the repeating checks, and leave the inventory, the notes and the lessons where the next campaign can find them.

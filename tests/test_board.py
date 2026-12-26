@@ -83,6 +83,34 @@ class Board(unittest.TestCase):
         self.write()
         self.cmd("validate", True)
 
+    def test_auditor_registration(self):
+        self.prepare()
+        self.cmd("verify A " + PROOF)
+        self.cmd("agent worker --role builder")
+        self.cmd("agent worker --role auditor", True)
+        self.cmd("agent fresh --role auditor")
+        self.cmd("agent fresh --role reviewer", True)
+        self.cmd("agent fresh --stop")
+        self.cmd(AUDIT)
+
+    def test_resume(self):
+        self.cmd("set A --status needs_user --ask decision")
+        self.cmd("finish")
+        self.cmd("watch")
+        self.cmd("set A --status in_progress")
+        self.assertNotIn("as_of", self.read()["campaign"])
+        self.assertIn("Missing coordinator", self.cmd("watch", True))
+        self.cmd("set A --status needs_user --ask decision")
+        self.cmd("finish")
+        self.cmd("agent owner --role coordinator")
+        self.assertNotIn("as_of", self.read()["campaign"])
+
+    def test_pass_starts_work(self):
+        self.cmd(f"pass A x --evidence {URL} --at 2099-12-25T00:00:00Z", True)
+        self.cmd(f"pass A x --evidence {URL}")
+        self.assertEqual(self.read()["items"]["A"]["status"], "in_progress")
+        self.assertNotIn("build A", self.cmd("summary"))
+
     def test_cascade(self):
         self.d["items"]["D"] = dict(self.d["items"]["A"], depends_on=["A"])
         self.write()

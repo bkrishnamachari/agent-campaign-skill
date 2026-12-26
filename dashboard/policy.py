@@ -53,7 +53,8 @@ def audit_errors(data):
     audit = data["campaign"].get("audit", {})
     if not data["items"] or any(i["status"] != "done" for i in data["items"].values()):
         yield "Finish every item before the final audit"
-    participants = set(data.get("agents", {}))
+    participants = {k for k, a in data.get("agents", {}).items() if a.get("role") != "auditor"}
+    participants.update(a.get("auditor") for a in data["campaign"].get("past_audits", []))
     for i in data["items"].values():
         participants.update([i.get("agent"), i.get("reviewer"),
                              i.get("verification", {}).get("second_reviewer")])

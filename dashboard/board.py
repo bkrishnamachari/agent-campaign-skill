@@ -172,7 +172,7 @@ def main():
     s.add_argument("--link", default="")
     s.add_argument("--at")
     s = add("agent", "name")
-    s.add_argument("--role", choices=["coordinator", "lead", "builder", "reviewer"])
+    s.add_argument("--role", choices=["coordinator", "lead", "builder", "reviewer", "auditor"])
     for flag in ("repo", "item", "doing", "model", "effort"):
         s.add_argument("--" + flag)
     s.add_argument("--stop", action="store_true")
@@ -219,6 +219,10 @@ def main():
             sys.exit(bool(found))
         pick = lambda kind, key: data[kind].get(key) or sys.exit(f"No {kind[:-1]} called {key}. Nothing changed.")
         stamp = utc(getattr(a, "at", None))
+        if stamp > utc():
+            sys.exit("Cannot record future events")
+        if a.do not in ("build", "finish"):
+            camp.pop("as_of", None)
         if a.do == "audit":
             if camp.get("audit"):
                 sys.exit("Already audited")
@@ -235,6 +239,10 @@ def main():
             data["log"].append({"at": stamp, "repo": a.repo, "text": a.text, "link": a.link})
         elif a.do == "agent":
             who = data.setdefault("agents", {}).setdefault(a.name, {"started_at": stamp})
+            if a.role and who.get("role") != a.role:
+                if (who.get("role") == "auditor" or
+                        (a.role == "auditor" and len(who) > 1)):
+                    sys.exit("Auditors require a fresh, dedicated identity")
             who.update({k: v for k in ("repo", "role", "item", "doing", "model", "effort") if (v := getattr(a, k)) is not None})
             who["updated_at"] = stamp
             if who.get("repo"):
@@ -281,12 +289,12 @@ def main():
                 check = item["checks"].get(a.check) or sys.exit(f"{a.item} has no check {a.check}. Nothing changed.")
                 if check.get("done"):
                     sys.exit("Already passed. Use reopen to invalidate evidence")
+                if item["status"] == "todo":
+                    item["status"] = "in_progress"
                 if a.do == "step":
                     if a.to <= max((v["to"] for v in check.get("steps", [])), default=0):
                         sys.exit("Steps must advance")
                     check.setdefault("steps", []).append({"at": stamp, "to": a.to})
-                    if item["status"] == "todo":
-                        item["status"] = "in_progress"
                 else:
                     if not policy.link(a.evidence):
                         sys.exit("Evidence must be a full https link. Nothing changed.")

@@ -10,6 +10,8 @@
 | `dashboard/source.js` | Where the data comes from. Replace this one file to go live |
 | `dashboard/data.json` | The record. Holds made-up sample data now |
 | `dashboard/data.js` | The same data in a form the page can read from a folder. Written by `board.py` |
+| `dashboard/health.js` | Live capacity, alerts, timing and audit status |
+| `dashboard/policy.py` | Evidence checks, recovery, allocation and watchdog |
 | `dashboard/board.py` | Commands that update the board. Python 3.9 or newer, nothing to install |
 
 Open `dashboard/index.html` in a browser. It reads the data again every 30 seconds, so an open page follows along.
@@ -17,12 +19,29 @@ Open `dashboard/index.html` in a browser. It reads the data again every 30 secon
 ## Start your own board
 
 ```
-cd dashboard
-rm data.json data.js
-python3 board.py init "Spring clean-up"
+mkdir -m 700 campaign-private
+cp dashboard/*.js dashboard/*.py dashboard/index.html campaign-private/
+cd campaign-private
+python3 board.py init "Spring clean-up" --mode light --cap 2
 ```
 
-Add repos and items to `data.json` (format below), then run `python3 board.py validate` and `python3 board.py build`.
+Use a fresh private directory for each board. Add repos and items to the generated `data.json` before starting agents. Run `python3 board.py validate` and `python3 board.py build`. The build replaces the sample `data.js`. Use unique IDs for people and agents across all roles. Keep the record and its backups private.
+
+For a v1.0 board, back up the folder first. Copy the new scripts and HTML without replacing your data. Set a cap that accommodates running agents. For completed non-baseline work, populate the verification fields described below using actual evidence or reopen the item. Review the inventory before rebuilding. Do not label missing evidence as baseline.
+
+## Monitoring and allocation
+
+Full mode defaults to six slots. Light mode defaults to two and permits one repo. All running agents, including silent ones, occupy slots until stopped. The coordinator should register itself with `python3 board.py agent hub --role coordinator`. A light-mode coordinator may build and perform lead duties. Keep one slot available for independent review. Use `summary` for suggested assignments, then adjust for deadlines, budget and actual throughput.
+
+Run this command from a scheduler separate from the coordinator, for example with a cron entry using absolute paths.
+
+```cron
+*/5 * * * * /usr/bin/python3 /path/to/campaign-private/board.py watch
+```
+
+Route output and failures to an authorized supervisor. Exit 0 means quiet or frozen, 2 indicates a watchdog alert on a valid invocation. Treat any other failure as a monitor fault. Test delivery before relying on unattended operation. The command reads the atomic JSON record even if a writer left a lock. It cannot wake an agent itself. Check actual job ownership before replacing anyone. A missing coordinator triggers an immediate alert. On resume, restart the schedule too.
+
+Optional campaign fields include `mode`, `cap`, UTC `checkpoint_at`, `target_at`, `deadline_at`, and `thresholds` in minutes. The coordinator enforces deadlines. The dashboard displays them. Defaults are `{"heartbeat":15,"replace":30,"diagnose":45,"escalate":60}`. The first pair monitors agent reports. The second pair measures active items from start, a forward step or a passed check. Repeated reports do not count. Review long jobs at known milestones before intervention.
 
 ## Data format
 
@@ -55,7 +74,7 @@ Add repos and items to `data.json` (format below), then run `python3 board.py va
 
 - **Status:** `todo`, `in_progress`, `in_review`, `merged_shared` (merged, waiting for the second check), `needs_user`, `blocked`, `done`. With `needs_user` or `blocked`, say in `ask` what is needed.
 - **Work done before the start:** set `"baseline": true` on the check or item, and leave out the time. It then counts from the first point of the chart.
-- **Optional campaign fields:** `note` (shown under the counts), `as_of` (freezes the clock), `report_minutes` and `agent_stale_minutes` (both 45 unless set).
+- **Optional campaign fields:** `note` (shown under the counts), `as_of` (freezes the clock), `report_minutes` (repo freshness, default 45 minutes).
 - **Usage:** readings only ever come from a real display or report. A lower value than the one before counts as a reset, and that stretch shows no bar. After a reset, record the first reading as soon as you can.
 - **Links** must start with `https://`. Pull requests, issues and test runs on the common hosts get a short label.
 
@@ -63,6 +82,7 @@ Add repos and items to `data.json` (format below), then run `python3 board.py va
 
 ```
 python3 board.py agent trail-build-1 --repo trail-map --role builder --item TM2 --doing "Tile cache" --model "Large model" --effort medium
+python3 board.py set TM2 --agent trail-build-1
 python3 board.py step TM2 2 0.25                      # started. 0.5 built, 0.75 tested and waiting
 python3 board.py now trail-map "Building the tile cache"
 python3 board.py set TM2 --status in_review --reviewer "separate agent" --pr https://example.com/trail-map/pull/12
@@ -76,7 +96,7 @@ The coordinator also runs:
 
 ```
 python3 board.py usage window 47 --label "5-hour limit" --unit % --resets-at 2030-01-31T21:00:00Z
-python3 board.py verify TM2       # after looking at the pull request, the review and the test run
+python3 board.py verify TM2 --commit "$MERGE_SHA" --merge "$MERGE_URL" --tests "$TEST_URL" --review "$APPROVAL_URL"
 python3 board.py summary         # text for the regular update; shows items in review with nobody on them
 ```
 
@@ -88,6 +108,26 @@ Rules:
 5. True statements in plain words. No passwords, keys or private content.
 
 The commands take turns through a lock file, so several agents on one shared folder can use them at once. Agents on separate machines need a shared folder, a live database, or a status file each that the coordinator loads.
+
+## Integration, audit and recovery
+
+Set `risk` to `standard` (default) or `high` in the inventory. The coordinator checks the actual PR, approvals and local tests against the integrated change. Supply the full 40- or 64-character commit ID and HTTPS evidence URLs. Use an authorized private evidence store for local logs. The CLI checks the record and distinct IDs. It cannot authenticate an identity or verify a remote result.
+
+`verify` requires `merged_shared`, completed dependencies, a PR, builder and independent reviewer IDs, and evidence for every check. For high risk add `--second-reviewer NAME --second-review URL` for a distinct second approval. The command records `verification` with `commit`, `merge`, `tests`, `review` and optional `second_reviewer` and `second_review`. Pre-existing baseline items still need check evidence. Local integration can proceed while hosted CI runs.
+
+If a result fails, run `python3 board.py reopen TM2 --reason "Integration test failed"`. This archives the previous generation in `history`, blocks affected dependents, clears their current evidence and withdraws any campaign audit. Resume with `set` after diagnosis. Obtain new evidence and reviews. Use `reopen` whenever an audited revision changes.
+
+Before declaring 100%, a fresh auditor must check the original scope, all integrated revisions, remaining limitations and green hosted CI on the exact final candidates. Use a new auditor after a regression. Repeat `--green REPO=URL` for each repo. Replace the shell variables below with the actual report and green run links.
+
+```sh
+python3 board.py agent audit-1 --role auditor
+python3 board.py audit --auditor audit-1 --report "$REPORT_URL" --green "trail-map=$GREEN_RUN_URL"
+python3 board.py agent audit-1 --stop
+python3 board.py agent hub --stop
+python3 board.py finish
+```
+
+The audit records a digest of the item inventory. Validation detects changes to that inventory. Stop all agents before freezing. If remaining work needs only the user, `finish` may freeze a partial snapshot with explicit asks. A subsequent successful operational update resumes the clock. A snapshot alone never certifies completion.
 
 ## Live database
 
