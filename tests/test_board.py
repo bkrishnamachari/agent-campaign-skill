@@ -169,3 +169,69 @@ class Board(unittest.TestCase):
         self.assertFalse(list(policy.watch(data, "2026-12-25T00:00:00Z")))
         self.assertEqual((ROOT / "data.js").read_text(), "window.CAMPAIGN_DATA = " +
                          json.dumps(data, ensure_ascii=False, indent=1) + ";\n")
+
+
+    def mono(self):
+        self.d["campaign"].update(mode="monorepo", cap=6)
+        self.d.update(json.loads((ROOT.parent / "examples/monorepo.json").read_text()))
+        self.write()
+
+    def test_monorepo_queue(self):
+        self.mono()
+        self.assertIn("build P1", self.cmd("summary"))
+        self.assertNotIn("build P4", self.cmd("summary"))
+        self.cmd("set P1 --status in_progress --agent B")
+        self.cmd("set P1 --status in_progress --agent other", True)
+        self.cmd("set P4 --status in_progress", True)
+        self.cmd("step P2 1 0.25", True)
+        self.cmd(f"pass P3 1 --evidence {URL}", True)
+        self.cmd("set P1 --status merged_shared --agent B --reviewer R --pr " + URL)
+        for n in ("1", "2"):
+            self.cmd(f"pass P1 {n} --evidence {URL}")
+        self.cmd(f"verify P1 {PROOF} --second-reviewer S --second-review {URL}/two")
+        summary = self.cmd("summary")
+        for key in ("P2", "P3", "P4"):
+            self.assertIn("build " + key, summary)
+            self.cmd(f"set {key} --status in_progress")
+        self.assertIn("Contracts: 100.0%", summary)
+        self.cmd("reopen P1 --reason failed")
+        items = self.read()["items"]
+        self.assertEqual(items["P2"]["status"], "blocked")
+        self.assertEqual(items["P3"]["status"], "blocked")
+        self.assertEqual(items["P4"]["status"], "in_progress")
+
+    def test_monorepo_validation(self):
+        self.mono()
+        first = self.d["items"]["P1"]
+        first["depends_on"] = ["P5"]
+        self.write()
+        self.cmd("validate", True)
+        first["depends_on"] = []
+        for path in ("../a", "/foo", "src/*", "src//api", ".", ""):
+            first["paths"] = [path]
+            self.write()
+            self.cmd("validate", True)
+        first["paths"] = ["src"]
+        self.d["repos"]["other"] = {"label":"Second"}
+        self.write()
+        self.cmd("validate", True)
+        self.assertTrue(policy.overlaps(["src"], ["src/a"]))
+        self.assertFalse(policy.overlaps(["src"], ["src2"]))
+
+    def test_simultaneous_claims(self):
+        self.mono()
+        commands = [[sys.executable, str(ROOT / "board.py"), "--data", str(self.path),
+                     "set", k, "--status", "in_progress"] for k in ("P1","P4")]
+        jobs = [subprocess.Popen(c, stderr=subprocess.PIPE, text=True) for c in commands]
+        results = [job.communicate(timeout=15)[1] for job in jobs]
+        self.assertEqual(sorted(j.returncode for j in jobs), [0, 1])
+        self.assertIn("overlap", "".join(results))
+        self.cmd("validate")
+
+    def test_large_inventory(self):
+        self.mono()
+        item = self.d["items"]["P1"]
+        self.d["items"] = {str(n): dict(item, paths=[f"src/{n}"], workstream=f"pkg-{n%50}",
+                                       depends_on=[str(n-1)] if n else []) for n in range(2500)}
+        self.write()
+        self.assertIn("build 0", self.cmd("summary"))

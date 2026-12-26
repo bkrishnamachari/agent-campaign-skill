@@ -129,6 +129,13 @@ def summary(data):
     for key, r in sorted(repos.items(), key=lambda kv: kv[1].get("order", 99)):
         mine = [i for i in every if i["repo"] == key]
         print(f"- {r.get('label', key)}: {percent(mine):.0f}%. {r.get('now') or 'Idle'} (updated {r.get('updated_at', 'never')})")
+    if data["campaign"].get("mode") == "monorepo":
+        streams = {}
+        for key, item in items.items():
+            streams.setdefault(item["workstream"], {})[key] = item
+        for name, group in sorted(streams.items()):
+            active = [k for k, i in group.items() if i["status"] in policy.ACTIVE]
+            print(f"  {name}: {percent(group.values()):.1f}% · active: {', '.join(active) or 'none'}")
     for key, i in items.items():
         if i["status"] in ("needs_user", "blocked"):
             print(f"! {key} {i['status'].replace('_', ' ')}: {i.get('ask') or i['title']}")
@@ -148,7 +155,7 @@ def main():
         return command
 
     s = add("init", "title")
-    s.add_argument("--mode", choices=["full", "light"], default="full")
+    s.add_argument("--mode", choices=["full", "light", "monorepo"], default="full")
     s.add_argument("--cap", type=int)
     add("watch")
     add("reopen", "item").add_argument("--reason", required=True)
@@ -274,6 +281,9 @@ def main():
             elif item["status"] == "done":
                 sys.exit("Use reopen before editing a finished item")
             elif a.do == "set":
+                if (camp.get("mode") == "monorepo" and item["status"] in policy.ACTIVE
+                        and item.get("agent") and a.agent is not None and a.agent != item["agent"]):
+                    sys.exit("Stop the current writer and block the item before reassignment")
                 item.update({k: v for k in ("status", "agent", "effort", "reviewer", "ask", "note") if (v := getattr(a, k)) is not None})
                 item["prs"] = list(dict.fromkeys(item.get("prs", []) + a.pr))
             elif a.do == "verify":

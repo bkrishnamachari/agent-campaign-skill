@@ -1,4 +1,6 @@
 """Campaign rules shared by validation, the CLI and the external watchdog."""
+from collections import Counter
+from graphlib import CycleError, TopologicalSorter
 import hashlib
 import json
 import re
@@ -76,10 +78,49 @@ def limits(campaign):
     return 2 if campaign.get("mode") == "light" else 6
 
 
+def overlaps(paths, reserved):
+    """Paths are literal Git paths. A parent directory reserves every child."""
+    return any(a == b or a.startswith(b + "/") or b.startswith(a + "/")
+               for a in paths for b in reserved)
+
+
+def monorepo_errors(data):
+    if len(data["repos"]) != 1:
+        yield "Monorepo mode needs exactly one physical repository"
+    items = data["items"]
+    try:
+        TopologicalSorter({k: i.get("depends_on", []) for k, i in items.items()}).prepare()
+    except CycleError as exc:
+        yield "Dependency cycle: " + " -> ".join(exc.args[1])
+    held = {}
+    for key, item in items.items():
+        stream = item.get("workstream")
+        if not isinstance(stream, str) or not stream.strip() or stream != stream.strip():
+            yield f"{key}: supply a workstream name"
+        paths = item.get("paths")
+        if not isinstance(paths, list) or not paths or any(
+            not isinstance(p, str) or not p.strip() or p != p.strip() or
+            any(c in p for c in "\\*?[]") or any(x in ("", ".", "..") for x in p.split("/"))
+            for p in paths
+        ):
+            yield f"{key}: supply literal repo-relative paths"
+            continue
+        if item["status"] in ACTIVE:
+            for dep in item.get("depends_on", []):
+                if items.get(dep, {}).get("status") != "done":
+                    yield f"{key}: waiting for {dep}"
+            for other, reserved in held.items():
+                if overlaps(paths, reserved):
+                    yield f"{key}: write paths overlap active item {other}"
+            held[key] = paths
+
+
 def issues(data):
     camp = data["campaign"]
-    if camp.get("mode", "full") not in ("full", "light"):
+    if camp.get("mode", "full") not in ("full", "light", "monorepo"):
         yield "Unknown mode"
+    if camp.get("mode") == "monorepo":
+        yield from monorepo_errors(data)
     if camp.get("mode") == "light" and len(data["repos"]) > 1:
         yield "Light mode supports one repo"
     cap = camp.get("cap", limits(camp))
@@ -171,7 +212,18 @@ def allocation(data):
     review = [k for k, i in items.items() if i["status"] == "in_review" and not i.get("reviewer")]
     ready = [k for k, i in items.items() if i["status"] == "todo" and
              all(items[d]["status"] == "done" for d in i.get("depends_on", []))]
-    ready.sort(key=lambda k: (sum(k in i.get("depends_on", []) for i in items.values()),
-                              items[k]["weight"]), reverse=True)
-    queue = [f"review {k}" for k in review] + [f"build {k}" for k in ready]
+    consumers = Counter(d for i in items.values() for d in i.get("depends_on", []))
+    ready.sort(key=lambda k: (consumers[k], items[k]["weight"]), reverse=True)
+    queue = [f"review {k}" for k in review]
+    mono = data["campaign"].get("mode") == "monorepo"
+    reserved = [p for i in items.values() if i["status"] in ACTIVE for p in i.get("paths", [])] if mono else []
+    for k in ready:
+        if len(queue) >= free:
+            break
+        if mono:
+            paths = items[k]["paths"]
+            if overlaps(paths, reserved):
+                continue
+            reserved.extend(paths)
+        queue.append(f"build {k}")
     return f"{free} free slots. Suggested next work: " + (", ".join(queue[:free]) or "none")

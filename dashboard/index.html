@@ -50,6 +50,7 @@ summary .id{color:var(--mid);font-weight:500}summary .s{font-size:14px;color:var
 .health-head{display:flex;align-items:baseline;justify-content:space-between;gap:6px;flex-wrap:wrap}
 #health p{margin:6px 0}.alerts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr));gap:8px;margin:12px 0}
 .alerts li{padding-left:10px;border-left:3px solid var(--hot);font-size:15px}
+#streams button,.body{overflow-wrap:anywhere;max-width:100%}
 </style></head><body>
 <div id="gone" role="status" hidden></div>
 <main>
@@ -68,7 +69,7 @@ summary .id{color:var(--mid);font-weight:500}summary .s{font-size:14px;color:var
  <div><h2>Being worked on</h2><ul class="list" id="now"></ul></div>
  <div><h2>Needs you or blocked</h2><ul class="list" id="you"></ul></div>
 </div></div></section>
-<section class="band white"><div class="in"><h2>Every item</h2><div class="tabs" id="tabs"></div><div id="all"></div>
+<section class="band white"><div class="in"><h2>Every item</h2><div class="tabs" id="tabs"></div><div class="tabs" id="streams" aria-label="Workstreams" hidden></div><div id="all"></div>
 <p class="sub">Percent done adds up the acceptance checks passed, weighted by size (small 1, medium 3, large 8). An item stops at 90% until its pull request and tests have been checked a second time. Campaign progress stops at 99.9% until a fresh auditor checks the integrated result and green CI.</p></div></section>
 <section class="band"><div class="in"><h2>Latest updates</h2><ul class="list" id="log"></ul></div></section>
 </main>
@@ -81,7 +82,7 @@ summary .id{color:var(--mid);font-weight:500}summary .s{font-size:14px;color:var
 const $=i=>document.getElementById(i),E=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const L={todo:'To do',in_progress:'In progress',in_review:'In review',merged_shared:'Merged, being checked',needs_user:'Needs you',blocked:'Blocked',done:'Finished'};
 const ACT=['in_progress','in_review','merged_shared'],TABS=[['all','All'],['now','Being worked on'],['left','Remaining'],['done','Finished']];
-let camp={},usage=null,agents=null,items=[],repos={},logs=[],tab='all',ready=false;const open=new Set();
+let camp={},usage=null,agents=null,items=[],repos={},logs=[],tab='all',stream='',ready=false;const open=new Set();
 const now=()=>Date.parse(camp.as_of)||Date.now(),mins=(k,d)=>(+(k==='agent_stale_minutes'?camp.thresholds?.heartbeat:camp[k])||d)*6e4;
 const checks=i=>Object.entries(i.checks||{}).sort((a,b)=>a[0]-b[0]).map(e=>e[1]);
 const prog=i=>{if(i.status==='done')return 1;const c=checks(i);return c.length?Math.min(.9,c.filter(x=>x.done).length/c.length):0};
@@ -107,15 +108,26 @@ function draw(){
  put('now',busy.map(r=>{const x=repos[r],late=x.updated_at&&now()-Date.parse(x.updated_at)>2*mins('report_minutes',45);return`<li><b>${E(x.label||r)}</b>${x.now?`<p>${E(x.now)}</p>`:''}${act.filter(i=>i.repo===r).map(i=>`<p>${E(i.id)} ${E(i.title)} <span class="meta">${E(L[i.status])}${who(i)?', '+who(i):''}</span></p>`).join('')}<p class="meta${late?' late':''}">${x.updated_at?(late?'Quiet since ':'Updated ')+E(ago(x.updated_at)):''}</p></li>`}).join('')||'<li>Nothing is running right now.</li>');
  put('you',items.filter(i=>['needs_user','blocked'].includes(i.status)).map(i=>`<li><b>${E(i.title)}</b><p>${E(i.ask||i.note||'')}</p><p class="meta">${E(repos[i.repo]?.label||i.repo)}, ${E(L[i.status].toLowerCase())} ${(i.prs||[]).map(pr).join(' ')}</p></li>`).join('')||'<li>Nothing needs you.</li>');
  put('tabs',TABS.map(([k,t])=>`<button id="t-${k}" data-t="${k}" aria-pressed="${k===tab}">${t}</button>`).join(''));
- const ok=i=>tab==='all'||tab==='now'&&ACT.includes(i.status)||tab==='left'&&i.status!=='done'||tab==='done'&&i.status==='done';
- put('all',rs.map(r=>{const l=items.filter(i=>i.repo===r&&ok(i));return l.length?`<div class="repo" id="repo-${E(r)}"><h3><span>${E(repos[r].label||r)}</span><span>${f1(pc(items.filter(i=>i.repo===r)))}%</span></h3>${l.map(i=>`<details data-i="${E(i.id)}"${open.has(i.id)?' open':''}><summary><span class="id">${E(i.id)}</span><span>${E(i.title)}</span><span class="s ${i.status==='done'?'fin':ACT.includes(i.status)||i.status==='needs_user'?'hot':''}">${E(L[i.status]||i.status)}${i.status!=='done'&&prog(i)?' '+Math.round(100*prog(i))+'%':''}</span></summary><div class="body"><ul class="checks">${checks(i).map(c=>`<li class="${c.done?'y':''}">${E(c.text)}${c.evidence?' '+(pr(c.evidence)||E(c.evidence)):''}${!c.done&&c.steps?` <span class="meta">(${{0.25:'started',0.5:'built',0.75:'tested, waiting for review or merge'}[Math.max(0,...Object.values(c.steps).map(s=>+s.to||0))]||'started'})</span>`:''}</li>`).join('')}</ul>${i.note?`<p>${E(i.note)}</p>`:''}<p class="meta">${[who(i)&&'Agent: '+who(i),i.reviewer&&'Reviewer '+E(i.reviewer),i.risk==='high'&&'High risk · two reviews required',i.verification&&['review','second_review','merge','tests'].filter(k=>i.verification[k]).map(k=>k.replace('_',' ')+' '+pr(i.verification[k])).join(' · '),i.verification&&E(i.verification.commit.slice(0,12)),...(i.history||[]).map(h=>'Reopened '+E(new Date(h.until).toLocaleString())+' · '+E(h.reason)),i.verified_at&&'Checked against pull request and tests',(i.depends_on||[]).length&&'After '+E(i.depends_on.join(', '))].filter(Boolean).join('. ')} ${(i.prs||[]).map(pr).join(' ')}</p></div></details>`).join('')}</div>`:''}).join('')||'<p>No items here right now.</p>');
+ const groups=new Map();
+ if(camp.mode==='monorepo')for(const i of items){
+   if(!groups.has(i.workstream))groups.set(i.workstream,[]);
+   groups.get(i.workstream).push(i);
+ }
+ if(!groups.has(stream))stream='';
+ $('streams').hidden=!groups.size;
+ put('streams', [['',items],...groups].map(([key,group])=>
+   `<button data-stream="${E(key)}" aria-pressed="${stream===key}">${E(key||'All workstreams')} · ${f1(pc(group))}% · ${group.filter(i=>i.status==='done').length}/${group.length}</button>`).join(''));
+ const ok=i=>(!stream||i.workstream===stream)&&(tab==='all'||tab==='now'&&ACT.includes(i.status)||tab==='left'&&i.status!=='done'||tab==='done'&&i.status==='done');
+ put('all',rs.map(r=>{const l=items.filter(i=>i.repo===r&&ok(i));return l.length?`<div class="repo" id="repo-${E(r)}"><h3><span>${E(repos[r].label||r)}</span><span>${f1(pc(items.filter(i=>i.repo===r)))}%</span></h3>${l.map(i=>`<details data-i="${E(i.id)}"${open.has(i.id)?' open':''}><summary><span class="id">${E(i.id)}</span><span>${E(i.title)}${i.workstream?` <small class="meta">· ${E(i.workstream)}</small>`:""}</span><span class="s ${i.status==='done'?'fin':ACT.includes(i.status)||i.status==='needs_user'?'hot':''}">${E(L[i.status]||i.status)}${i.status!=='done'&&prog(i)?' '+Math.round(100*prog(i))+'%':''}</span></summary><div class="body"><ul class="checks">${checks(i).map(c=>`<li class="${c.done?'y':''}">${E(c.text)}${c.evidence?' '+(pr(c.evidence)||E(c.evidence)):''}${!c.done&&c.steps?` <span class="meta">(${{0.25:'started',0.5:'built',0.75:'tested, waiting for review or merge'}[Math.max(0,...Object.values(c.steps).map(s=>+s.to||0))]||'started'})</span>`:''}</li>`).join('')}</ul>${i.note?`<p>${E(i.note)}</p>`:''}<p class="meta">${[i.paths?.length&&'Write paths '+E(i.paths.join(', ')),who(i)&&'Agent: '+who(i),i.reviewer&&'Reviewer '+E(i.reviewer),i.risk==='high'&&'High risk · two reviews required',i.verification&&['review','second_review','merge','tests'].filter(k=>i.verification[k]).map(k=>k.replace('_',' ')+' '+pr(i.verification[k])).join(' · '),i.verification&&E(i.verification.commit.slice(0,12)),...(i.history||[]).map(h=>'Reopened '+E(new Date(h.until).toLocaleString())+' · '+E(h.reason)),i.verified_at&&'Checked against pull request and tests',(i.depends_on||[]).length&&'After '+E(i.depends_on.join(', '))].filter(Boolean).join('. ')} ${(i.prs||[]).map(pr).join(' ')}</p></div></details>`).join('')}</div>`:''}).join('')||'<p>No items here right now.</p>');
  put('log',logs.slice(0,30).map(x=>`<li><b>${E(repos[x.repo]?.label||x.repo||'Campaign')}</b> <span class="meta">${E(ago(x.at))}</span><p>${E(x.text)} ${x.link?pr(x.link):''}</p></li>`).join('')||'<li>Updates appear here once agents start.</li>');
  pace?.();burn?.();burn?.agents();
 }
 document.addEventListener('toggle',e=>{const i=e.target.dataset?.i;if(i)open[e.target.open?'add':'delete'](i)},true);
 document.addEventListener('click',e=>{const t=e.target.closest('[data-t]'),b=e.target.closest('.bar button');
  if(t){tab=t.dataset.t;draw();$('t-'+tab).focus()}
- if(b){tab='all';open.add(b.dataset.i);$('all')._h='';draw();const d=document.querySelector(`details[data-i="${CSS.escape(b.dataset.i)}"]`);d?.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});d?.querySelector('summary').focus({preventScroll:true})}});
+ const filter=e.target.closest('[data-stream]');
+ if(filter){stream=filter.dataset.stream;draw();$('streams').querySelector('[aria-pressed=true]').focus()}
+ if(b){stream='';tab='all';open.add(b.dataset.i);$('all')._h='';draw();const d=document.querySelector(`details[data-i="${CSS.escape(b.dataset.i)}"]`);d?.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});d?.querySelector('summary').focus({preventScroll:true})}});
 const warn=m=>{$('gone').textContent=m;$('gone').hidden=!m};
 // source.js decides where the data comes from. It calls the first function with the whole board, the second with a warning.
 window.CAMPAIGN_SOURCE.subscribe(d=>{
