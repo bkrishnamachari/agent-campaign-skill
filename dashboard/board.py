@@ -12,15 +12,19 @@ data.json is the record. Every command changes it under a lock and rewrites data
   board.py agent NAME --repo REPO --role builder --item ITEM --doing "..." --model M --effort E
   board.py agent NAME --stop                         report every start, change of work and stop
   board.py usage METER 42 --label "5-hour limit" --unit % --resets-at TIME   only real readings
-  board.py verify ITEM                               coordinator only: second check done, item finished
+  board.py verify ITEM --help                               coordinator only: second check done, item finished
   board.py summary                                   percent done and what needs the user, as text
   board.py validate                                  find mistakes in the data
   board.py build                                     rewrite data.js after editing data.json by hand
+  board.py reopen ITEM --reason TEXT                 invalidate this item and downstream evidence
+  board.py watch                                     external monitor, exit 2 on alerts
+  board.py audit --help                              record independent final review and green CI
   board.py finish                                    freeze the clock when the campaign ends
 
 Use --data PATH before the command to point at another data.json, and --at TIME on step, pass, log,
 usage and verify when it happened earlier than now (UTC, like 2030-01-31T18:05:00Z).
 """
+import policy
 import argparse, contextlib, json, os, sys, time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -84,6 +88,7 @@ def percent(items, partial=False):
 
 
 def problems(data):
+    yield from policy.issues(data)
     items, repos = data.get("items", {}), data.get("repos", {})
     start = data.get("campaign", {}).get("started_at", "")
     if not start:
@@ -93,7 +98,7 @@ def problems(data):
             yield f"{key}: repo {i.get('repo')!r} is not in repos"
         if i.get("status") not in STATUS:
             yield f"{key}: unknown status {i.get('status')!r}"
-        if not i.get("weight"):
+        if i.get("weight") != WEIGHT.get(i.get("size")) or not i.get("weight"):
             yield f"{key}: no weight, so it doesn't count"
         if not i.get("checks"):
             yield f"{key}: no acceptance checks"
@@ -115,10 +120,12 @@ def problems(data):
 
 
 def summary(data):
+    print(policy.allocation(data))
     items, repos = data["items"], data["repos"]
     every = list(items.values())
     done = sum(i["status"] == "done" for i in every)
-    print(f"{percent(every):.1f}% done, {percent(every, True):.1f}% counting work in progress. {done} of {len(every)} items finished.")
+    ceiling = 100 if data["campaign"].get("audit") else 99.9
+    print(f"{min(ceiling, percent(every)):.1f}% done, {min(ceiling, percent(every, True)):.1f}% counting work in progress. {done} of {len(every)} items finished.")
     for key, r in sorted(repos.items(), key=lambda kv: kv[1].get("order", 99)):
         mine = [i for i in every if i["repo"] == key]
         print(f"- {r.get('label', key)}: {percent(mine):.0f}%. {r.get('now') or 'Idle'} (updated {r.get('updated_at', 'never')})")
@@ -140,7 +147,15 @@ def main():
             command.add_argument(each)
         return command
 
-    add("init", "title")
+    s = add("init", "title")
+    s.add_argument("--mode", choices=["full", "light"], default="full")
+    s.add_argument("--cap", type=int)
+    add("watch")
+    add("reopen", "item").add_argument("--reason", required=True)
+    s = add("audit")
+    s.add_argument("--auditor", required=True)
+    s.add_argument("--report", required=True)
+    s.add_argument("--green", action="append", required=True, metavar="REPO=URL")
     add("now", "repo", "text")
     s = add("set", "item")
     s.add_argument("--status", choices=[x for x in STATUS if x != "done"])
@@ -157,7 +172,7 @@ def main():
     s.add_argument("--link", default="")
     s.add_argument("--at")
     s = add("agent", "name")
-    s.add_argument("--role", choices=["coordinator", "lead", "builder", "reviewer"])
+    s.add_argument("--role", choices=["coordinator", "lead", "builder", "reviewer", "auditor"])
     for flag in ("repo", "item", "doing", "model", "effort"):
         s.add_argument("--" + flag)
     s.add_argument("--stop", action="store_true")
@@ -165,18 +180,38 @@ def main():
     s.add_argument("value", type=float)
     for flag in ("label", "unit", "resets-at", "at"):
         s.add_argument("--" + flag)
-    add("verify", "item").add_argument("--at")
+    s = add("verify", "item")
+    s.add_argument("--at")
+    for field in ("commit", "merge", "tests", "review"):
+        s.add_argument("--" + field, required=True)
+    s.add_argument("--second-reviewer")
+    s.add_argument("--second-review")
     for name in ("summary", "validate", "build", "finish"):
         add(name)
     a = p.parse_args()
     if a.do == "init" and not a.data.exists():
-        save(a.data, {"campaign": {"title": a.title, "started_at": utc()}, "repos": {}, "items": {}, "agents": {}, "usage": {}, "log": []})
+        camp = {"title": a.title, "started_at": utc(), "mode": a.mode}
+        camp["cap"] = policy.limits(camp) if a.cap is None else a.cap
+        if camp["cap"] < 1:
+            sys.exit("Cap must be positive")
+        save(a.data, {"campaign": camp, "repos": {}, "items": {}, "agents": {}, "usage": {}, "log": []})
         return print(f"Started {a.data}. Add repos and items to it, then run: board.py validate")
+    if a.do == "watch":
+        # Atomic JSON replacement allows an independent reader even under a stale lock.
+        data = json.loads(a.data.read_text(encoding="utf-8"))
+        alerts = list(policy.watch(data, utc()))
+        if alerts:
+            print("\n".join(alerts))
+            sys.exit(2)
+        return
     with lock(a.data):
         data = json.loads(a.data.read_text(encoding="utf-8"))
         if a.do == "init":
             sys.exit(f"{a.data} exists already. Nothing changed.")
+        camp = data["campaign"]
         if a.do == "summary":
+            if list(problems(data)):
+                sys.exit("Invalid board. Run validate.")
             return summary(data)
         if a.do == "validate":
             found = list(problems(data))
@@ -184,7 +219,19 @@ def main():
             sys.exit(bool(found))
         pick = lambda kind, key: data[kind].get(key) or sys.exit(f"No {kind[:-1]} called {key}. Nothing changed.")
         stamp = utc(getattr(a, "at", None))
-        if a.do == "now":
+        if stamp > utc():
+            sys.exit("Cannot record future events")
+        if a.do not in ("build", "finish"):
+            camp.pop("as_of", None)
+        if a.do == "audit":
+            if camp.get("audit"):
+                sys.exit("Already audited")
+            if any("=" not in v for v in a.green):
+                sys.exit("Use --green REPO=URL")
+            camp["audit"] = {"at": stamp, "report": a.report, "auditor": a.auditor,
+                             "inventory": policy.digest(data["items"]),
+                             "runs": dict(v.split("=", 1) for v in a.green)}
+        elif a.do == "now":
             pick("repos", a.repo).update(now=a.text, updated_at=stamp)
         elif a.do == "log":
             if a.repo:
@@ -192,6 +239,10 @@ def main():
             data["log"].append({"at": stamp, "repo": a.repo, "text": a.text, "link": a.link})
         elif a.do == "agent":
             who = data.setdefault("agents", {}).setdefault(a.name, {"started_at": stamp})
+            if a.role and who.get("role") != a.role:
+                if (who.get("role") == "auditor" or
+                        (a.role == "auditor" and len(who) > 1)):
+                    sys.exit("Auditors require a fresh, dedicated identity")
             who.update({k: v for k in ("repo", "role", "item", "doing", "model", "effort") if (v := getattr(a, k)) is not None})
             who["updated_at"] = stamp
             if who.get("repo"):
@@ -206,28 +257,56 @@ def main():
                 meter["resets_at"] = utc(a.resets_at)
             meter["readings"].append({"at": stamp, "value": a.value})
         elif a.do == "finish":
+            if not data["items"] or any(i["status"] not in ("done", "needs_user")
+                                         for i in data["items"].values()):
+                sys.exit("Work remains")
+            if all(i["status"] == "done" for i in data["items"].values()) and not camp.get("audit"):
+                sys.exit("Independent final audit required")
+            if any(not v.get("stopped_at") for v in data["agents"].values()):
+                sys.exit("Stop all agents first")
             data["campaign"]["as_of"] = stamp
         elif a.do != "build":
             item = pick("items", a.item)
-            if a.do == "set":
+            if a.do == "reopen":
+                if not a.reason.strip():
+                    sys.exit("Supply a reason")
+                policy.reopen(data, a.item, a.reason, stamp)
+            elif item["status"] == "done":
+                sys.exit("Use reopen before editing a finished item")
+            elif a.do == "set":
                 item.update({k: v for k in ("status", "agent", "effort", "reviewer", "ask", "note") if (v := getattr(a, k)) is not None})
                 item["prs"] = list(dict.fromkeys(item.get("prs", []) + a.pr))
             elif a.do == "verify":
+                if item["status"] != "merged_shared":
+                    sys.exit("Merge to the shared branch first")
+                item["verification"] = {k: getattr(a, k) for k in
+                                        ("commit", "merge", "tests", "review", "second_reviewer", "second_review")}
                 left = [n for n, c in item["checks"].items() if not c.get("done")]
                 if left:
                     sys.exit(f"{a.item} still has open checks: {', '.join(left)}. Nothing changed.")
                 item.update(status="done", verified_at=stamp, ask="")
             else:
                 check = item["checks"].get(a.check) or sys.exit(f"{a.item} has no check {a.check}. Nothing changed.")
+                if check.get("done"):
+                    sys.exit("Already passed. Use reopen to invalidate evidence")
+                if item["status"] == "todo":
+                    item["status"] = "in_progress"
                 if a.do == "step":
+                    if a.to <= max((v["to"] for v in check.get("steps", [])), default=0):
+                        sys.exit("Steps must advance")
                     check.setdefault("steps", []).append({"at": stamp, "to": a.to})
-                    if item["status"] == "todo":
-                        item["status"] = "in_progress"
                 else:
-                    if not a.evidence.startswith("https://"):
+                    if not policy.link(a.evidence):
                         sys.exit("Evidence must be a full https link. Nothing changed.")
                     check.update(done=True, at=stamp, evidence=a.evidence)
+            if item["status"] in policy.ACTIVE:
+                item.setdefault("started_at", stamp)
+            if a.do == "reopen":
+                item.pop("started_at", None)
             item["updated_at"] = pick("repos", item["repo"])["updated_at"] = utc()
+        errors = list(problems(data))
+        if errors:
+            sys.exit("\n".join(errors))
         save(a.data, data)
 
 

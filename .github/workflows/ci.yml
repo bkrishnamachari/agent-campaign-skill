@@ -1,0 +1,38 @@
+name: Campaign checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  board:
+    runs-on: ubuntu-22.04
+    strategy:
+      matrix:
+        python: ['3.9', '3.13']
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m unittest discover -s tests -v
+      - run: python dashboard/board.py validate
+      - run: python dashboard/board.py build && git diff --exit-code dashboard/data.js
+  browser:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: pip install playwright==1.55.0 && python -m playwright install --with-deps chromium
+      - run: python tests/browser.py
+        env:
+          PREVIEW: '1'
+      - uses: actions/upload-artifact@v6
+        with:
+          name: dashboard-previews
+          path: |
+            /tmp/light.png
+            /tmp/dark.png

@@ -4,7 +4,9 @@
   "note": "All projects here are made up",
   "started_at": "2026-03-02T16:00:00Z",
   "as_of": "2026-03-03T01:20:00Z",
-  "report_minutes": 45
+  "report_minutes": 45,
+  "mode": "full",
+  "cap": 12
  },
  "repos": {
   "trail-map": {
@@ -157,7 +159,8 @@
      ]
     }
    },
-   "updated_at": "2026-03-02T23:50:00Z"
+   "updated_at": "2026-03-02T23:50:00Z",
+   "risk": "high"
   },
   "TM3": {
    "repo": "trail-map",
@@ -407,7 +410,13 @@
     }
    },
    "verified_at": "2026-03-02T18:13:00Z",
-   "updated_at": "2026-03-02T18:13:00Z"
+   "updated_at": "2026-03-02T18:13:00Z",
+   "verification": {
+    "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "tests": "https://example.com/recipe-box/pull/8#tests",
+    "merge": "https://example.com/recipe-box/pull/8#merge",
+    "review": "https://example.com/recipe-box/pull/8#review"
+   }
   },
   "RB3": {
    "repo": "recipe-box",
@@ -455,7 +464,13 @@
     }
    },
    "verified_at": "2026-03-02T23:42:00Z",
-   "updated_at": "2026-03-02T23:42:00Z"
+   "updated_at": "2026-03-02T23:42:00Z",
+   "verification": {
+    "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "tests": "https://example.com/recipe-box/pull/13#tests",
+    "merge": "https://example.com/recipe-box/pull/13#merge",
+    "review": "https://example.com/recipe-box/pull/13#review"
+   }
   },
   "RB4": {
    "repo": "recipe-box",
@@ -618,7 +633,13 @@
     }
    },
    "verified_at": "2026-03-02T18:36:00Z",
-   "updated_at": "2026-03-02T18:36:00Z"
+   "updated_at": "2026-03-02T18:36:00Z",
+   "verification": {
+    "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "tests": "https://example.com/library-api/pull/22#tests",
+    "merge": "https://example.com/library-api/pull/22#merge",
+    "review": "https://example.com/library-api/pull/22#review"
+   }
   },
   "LC3": {
    "repo": "library-api",

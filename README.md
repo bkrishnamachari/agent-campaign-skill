@@ -1,40 +1,50 @@
-# Agent campaign
+# Agent campaign v1.1
 
-A skill for AI agents that turns a long to-do list, usually across several repos, into a campaign: parallel agents, an independent review of every change, and a live dashboard. The user stays hands off and still sees everything.
+[![Campaign checks](https://github.com/bkrishnamachari/agent-campaign-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/bkrishnamachari/agent-campaign-skill/actions/workflows/ci.yml)
 
-It isn't tied to a model or a vendor. Any capable agent that can read a file and run commands can follow it.
+Give an agent a backlog across one or several repositories. The [skill](SKILL.md) explains how to divide the work, obtain independent reviews, recover from interruptions and show which claims have evidence. The [dashboard](dashboard/) works from a folder and needs no server.
 
-![The dashboard with sample data, in light mode](pictures/dashboard-light.png)
+## Start a campaign
 
-The dashboard shows:
+1. Install this directory as `agent-campaign` in your tool's skills folder, or give the agent [SKILL.md](SKILL.md) and access to the dashboard files.
+2. Supply the list, constraints and priorities. Choose **light** for one small repo (two concurrent agents) or **full** for multiple workstreams (six total by default). Lower the cap if your platform has fewer slots.
+3. Open `dashboard/index.html` to explore the sample. For real work, follow the [private board setup](REFERENCE.md#start-your-own-board). Keep campaign records outside public repositories.
 
-- percent done now and over time, for finished work and for work in progress, with stalls marked
-- usage per hour on the same time axis, so you can decide to speed up or slow down
-- how many agents are active, and each one's task, model and effort
-- one bar and one line per repo, and what each is on
-- what needs you or is blocked, every item with its evidence, and the latest updates
+> Run a light campaign on issues 12–16. Use two slots. Review the migration as high risk. Report after two hours and keep going. Aim to finish today. Leave the main merge to me.
 
-It also has a [dark mode](pictures/dashboard-dark.png). Both pictures were drawn from the template with made-up projects, so a browser may space things slightly differently.
+A checkpoint means report and continue. A target guides planning. A hard deadline means save state and stop by that time.
 
-## Use it
+## What changed in v1.1
 
-1. **Install:** put this folder where your agent tool looks for skills, as `agent-campaign`. If your tool has no skills, paste `SKILL.md` into its instructions or tell the agent to read it. `SKILL.md` also works alone.
-2. **Start:** give the agent your list and say "run a campaign on this".
-3. **Answer one round of questions,** then watch the board.
+- **Watch for stalls.** An external scheduler can run `python3 board.py watch` every five minutes. It checks the coordinator too. Silence prompts inspection at 15 minutes and recovery at 30. No measurable progress prompts diagnosis at 45 minutes and escalation at 60. All four are configurable.
+- **Use capacity where it helps.** One global cap includes leads, builders, reviewers and the coordinator. The summary suggests unassigned reviews and ready work that unlocks dependencies. Rebalance as results, usage and bottlenecks change.
+- **Review according to risk.** Ordinary changes require one independent approval. High-risk work requires two. Repeat review when changes affect earlier conclusions.
+- **Keep integration fast.** Reviewed changes can land on the shared branch after local tests pass while hosted CI runs, subject to repository rules. A failure reopens affected work. Green hosted CI is required for the final candidate before merging to main.
+- **Recover without losing history.** Reopening an item invalidates its evidence and affected dependents. The chart preserves prior results and shows the drop.
+- **Verify the whole campaign.** An item needs review, test and merge evidence. Overall progress stays below 100% until a fresh auditor checks the original request against the integrated result and the coordinator records the report and green runs for every repo.
 
-To see the dashboard first, open `dashboard/index.html` in a browser.
+The CLI validates records offline. The coordinator must inspect the linked evidence and identities. Scheduling, alert delivery and agent restarts require a host that supports them. Without that support, monitoring runs only while the agent is active.
 
-## What's here
+## Dashboard
 
-- `SKILL.md`: how to run a campaign, with the briefs for coordinator, lead, builder and reviewer
-- `REFERENCE.md`: the dashboard's data format, update commands, live database and layout
-- `dashboard/`: the template, with sample data
-- `pictures/`: the dashboard in light and dark
+The board shows weighted progress, work in progress, usage, stalled items, occupied slots, audit status, dependencies and evidence. Open the sample locally in light or dark mode. The latest successful [CI runs](https://github.com/bkrishnamachari/agent-campaign-skill/actions/workflows/ci.yml) include desktop and mobile screenshots in the **dashboard-previews** artifact.
 
-Fonts load from Google Fonts when online. Remove the `fonts.googleapis.com` line in `index.html` to use system fonts.
+![Campaign health, progress and usage on desktop](pictures/desktop.webp)
 
-Several agents at once use up a plan quickly. The skill asks for a cap before it starts.
+[Mobile dashboard in dark mode](pictures/mobile.webp)
 
-## License
+Remove the Google Fonts link in `index.html` for a fully offline page.
 
-MIT, see `LICENSE`.
+## Test
+
+Python 3.9+ runs the CLI and unit tests with the standard library. Browser checks additionally use Playwright.
+
+```sh
+python3 -m unittest discover -s tests -v
+python3 dashboard/board.py validate
+python3 -m pip install playwright==1.55.0
+python3 -m playwright install chromium
+python3 tests/browser.py
+```
+
+[MIT license](LICENSE)

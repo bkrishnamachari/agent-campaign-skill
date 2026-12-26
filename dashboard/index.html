@@ -12,7 +12,7 @@ h1,h2,h3,.big{font-family:"Space Grotesk",Inter,sans-serif;font-weight:500;line-
 h1{font-size:clamp(22px,3vw,30px)}h2{font-size:clamp(24px,3.4vw,34px);margin-bottom:18px}h3{font-size:20px}
 .band{padding-block:clamp(24px,3.4vw,48px);padding-inline:max(4vw,16px)}.in{max-width:1240px;margin:auto}
 .white{background:var(--page)}
-.top{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,8fr);gap:clamp(20px,4vw,56px);align-items:end}
+.top{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,8fr);gap:clamp(20px,4vw,56px);align-items:start}
 .big{font-size:clamp(72px,12vw,150px);letter-spacing:-.04em;margin:18px 0 10px}.big small{font-size:.45em;letter-spacing:0}
 .facts{margin:0;padding:0;list-style:none}.facts b{font-weight:600}
 .sub{color:var(--mid);font-size:14px;margin:10px 0 0}
@@ -46,16 +46,20 @@ summary .id{color:var(--mid);font-weight:500}summary .s{font-size:14px;color:var
 @media(max-width:820px){.top,.two{grid-template-columns:minmax(0,1fr)}.big{margin:10px 0 6px}}
 @media(max-width:820px){#agents li{display:block}#agents li>.meta{display:inline-block;margin-right:16px}#agents li>.meta br{display:none}}
 @media(max-width:520px){.row{grid-template-columns:minmax(0,1fr) 46px;gap:2px 10px;margin-bottom:10px}.row .bar{grid-column:1/-1;order:3}.body{padding-left:0}}
+#health{margin-top:22px;padding-top:14px;border-top:2px solid var(--ink);overflow-wrap:anywhere}
+.health-head{display:flex;align-items:baseline;justify-content:space-between;gap:6px;flex-wrap:wrap}
+#health p{margin:6px 0}.alerts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr));gap:8px;margin:12px 0}
+.alerts li{padding-left:10px;border-left:3px solid var(--hot);font-size:15px}
 </style></head><body>
 <div id="gone" role="status" hidden></div>
 <main>
 <section class="band"><div class="in top">
  <div><h1 id="title">Campaign board</h1><div class="big"><span id="pct">–</span><small>%</small></div><ul class="facts" id="facts"><li>Loading the list…</li></ul><p class="sub" id="last"></p></div>
- <div><div id="map"></div><ul class="key"><li><i style="background:var(--ink)"></i>finished</li><li><i style="background:var(--hot)"></i>being worked on or reviewed</li><li><i style="box-shadow:inset 0 0 0 2px var(--ink)"></i>needs you</li><li><i style="background:repeating-linear-gradient(45deg,var(--soft) 0 4px,var(--mid) 4px 6px)"></i>blocked</li><li><i></i>still to do</li><li>Wider block, more work</li></ul></div>
+ <div><div id="map"></div><ul class="key"><li><i style="background:var(--ink)"></i>finished</li><li><i style="background:var(--hot)"></i>being worked on or reviewed</li><li><i style="box-shadow:inset 0 0 0 2px var(--ink)"></i>needs you</li><li><i style="background:repeating-linear-gradient(45deg,var(--soft) 0 4px,var(--mid) 4px 6px)"></i>blocked</li><li><i></i>still to do</li><li>Wider block, more work</li></ul><div id="health" role="status"></div></div>
 </div></section>
 <section class="band white"><div class="in"><h2>Percent done over time</h2>
 <div class="pace"><div><div id="paceWrap"><div id="pace"></div><div id="hair" hidden></div><div id="tip" hidden></div></div>
-<p class="sub">The solid line is finished work: it rises when an acceptance check passes. The dashed line also counts checks under way: a quarter once started, half once built, three quarters once tested and waiting for review or merge. Dots along the bottom are updates from agents: many dots under a flat line mean work in progress. Shaded stretches went an hour or more with no check passing.</p>
+<p class="sub">The solid line is finished work: it rises when an acceptance check passes. The dashed line also counts checks under way: a quarter once started, half once built, three quarters once tested and waiting for review or merge. Dots along the bottom are updates from agents: activity can continue even when progress stalls. Shaded stretches went an hour or more with no check passing.</p>
 <div id="burnBox" hidden><h3>Usage per hour</h3><div class="tabs" id="meters"></div><div id="burnWrap"><div id="burn"></div><div id="burnTip" hidden></div></div>
 <p class="sub">How fast the agents use the plan, on the same time axis as the lines above. Each bar is the rate between two real readings. High bars under a flat line mean usage is going into work that isn’t getting finished.</p></div></div>
 <div><div id="limitBox" hidden><h3 style="margin-bottom:14px">Usage so far</h3><ul class="list" id="limits"></ul></div><h3 style="margin-bottom:14px">What moved it</h3><ul class="list" id="moves"></ul></div></div>
@@ -65,10 +69,11 @@ summary .id{color:var(--mid);font-weight:500}summary .s{font-size:14px;color:var
  <div><h2>Needs you or blocked</h2><ul class="list" id="you"></ul></div>
 </div></div></section>
 <section class="band white"><div class="in"><h2>Every item</h2><div class="tabs" id="tabs"></div><div id="all"></div>
-<p class="sub">Percent done adds up the acceptance checks passed, weighted by size (small 1, medium 3, large 8). An item stops at 90% until its pull request and tests have been checked a second time.</p></div></section>
+<p class="sub">Percent done adds up the acceptance checks passed, weighted by size (small 1, medium 3, large 8). An item stops at 90% until its pull request and tests have been checked a second time. Campaign progress stops at 99.9% until a fresh auditor checks the integrated result and green CI.</p></div></section>
 <section class="band"><div class="in"><h2>Latest updates</h2><ul class="list" id="log"></ul></div></section>
 </main>
 <script src="source.js"></script>
+<script src="health.js"></script>
 <script src="pace.js"></script>
 <script src="burn.js"></script>
 <script>
@@ -77,7 +82,7 @@ const $=i=>document.getElementById(i),E=v=>String(v??'').replace(/[&<>"']/g,c=>'
 const L={todo:'To do',in_progress:'In progress',in_review:'In review',merged_shared:'Merged, being checked',needs_user:'Needs you',blocked:'Blocked',done:'Finished'};
 const ACT=['in_progress','in_review','merged_shared'],TABS=[['all','All'],['now','Being worked on'],['left','Remaining'],['done','Finished']];
 let camp={},usage=null,agents=null,items=[],repos={},logs=[],tab='all',ready=false;const open=new Set();
-const now=()=>Date.parse(camp.as_of)||Date.now(),mins=(k,d)=>(+camp[k]||d)*6e4;
+const now=()=>Date.parse(camp.as_of)||Date.now(),mins=(k,d)=>(+(k==='agent_stale_minutes'?camp.thresholds?.heartbeat:camp[k])||d)*6e4;
 const checks=i=>Object.entries(i.checks||{}).sort((a,b)=>a[0]-b[0]).map(e=>e[1]);
 const prog=i=>{if(i.status==='done')return 1;const c=checks(i);return c.length?Math.min(.9,c.filter(x=>x.done).length/c.length):0};
 const pc=l=>{let a=0,b=0;for(const i of l){a+=(+i.weight||0)*prog(i);b+=+i.weight||0}return b?100*a/b:0};
@@ -89,10 +94,11 @@ const pace=window.makePace?.({$,E,L,ACT,f1,put,checks,names,now,mins,data:()=>({
 const burn=window.makeBurn?.({$,E,put,ago:t=>ago(t),now,mins,start:()=>pace.start(),data:()=>({repos,usage,agents})});
 const who=i=>i.agent?E(i.agent)+(i.effort?', '+E(i.effort)+' effort':''):'';
 function draw(){
+ window.drawHealth({camp,items,agents,now:now(),E,put,pr});
  $('title').textContent=document.title=camp.title||'Campaign board';
  if(!items.length){if(ready)put('facts','<li>No items yet. The list loads here once the campaign starts.</li>');return}
  const n=s=>items.filter(i=>s.includes(i.status)).length;
- $('pct').textContent=f1(pc(items));
+ $('pct').textContent=f1(Math.min(camp.audit?100:99.9,pc(items)));
  put('facts',`${burn?.count()!=null?`<li><b>${burn.count()}</b> ${burn.count()===1?'agent':'agents'} active</li>`:''}${pace?.wip?`<li><b>${f1(pace.wip())}%</b> counting work in progress</li>`:''}<li><b>${n(['done'])}</b> of ${items.length} items finished</li><li><b>${n(ACT)}</b> being worked on or reviewed</li><li><b>${n(['needs_user'])}</b> need you, <b>${n(['blocked'])}</b> blocked</li><li><b>${n(['todo'])}</b> not started</li>`);
  const all=[...items,...Object.values(repos),...logs].map(x=>Date.parse(x.updated_at||x.at)).filter(x=>x);$('last').textContent=[all.length?'Last update '+ago(new Date(Math.max(...all)).toISOString()):'',camp.as_of?'Snapshot of '+new Date(now()).toLocaleString([],{dateStyle:'medium',timeStyle:'short'}):'',camp.note||''].filter(Boolean).join('. ');
  const rs=names(),W=r=>items.filter(i=>i.repo===r).reduce((a,i)=>a+(+i.weight||0),0),mx=Math.max(...rs.map(W),1);
@@ -102,7 +108,7 @@ function draw(){
  put('you',items.filter(i=>['needs_user','blocked'].includes(i.status)).map(i=>`<li><b>${E(i.title)}</b><p>${E(i.ask||i.note||'')}</p><p class="meta">${E(repos[i.repo]?.label||i.repo)}, ${E(L[i.status].toLowerCase())} ${(i.prs||[]).map(pr).join(' ')}</p></li>`).join('')||'<li>Nothing needs you.</li>');
  put('tabs',TABS.map(([k,t])=>`<button id="t-${k}" data-t="${k}" aria-pressed="${k===tab}">${t}</button>`).join(''));
  const ok=i=>tab==='all'||tab==='now'&&ACT.includes(i.status)||tab==='left'&&i.status!=='done'||tab==='done'&&i.status==='done';
- put('all',rs.map(r=>{const l=items.filter(i=>i.repo===r&&ok(i));return l.length?`<div class="repo" id="repo-${E(r)}"><h3><span>${E(repos[r].label||r)}</span><span>${f1(pc(items.filter(i=>i.repo===r)))}%</span></h3>${l.map(i=>`<details data-i="${E(i.id)}"${open.has(i.id)?' open':''}><summary><span class="id">${E(i.id)}</span><span>${E(i.title)}</span><span class="s ${i.status==='done'?'fin':ACT.includes(i.status)||i.status==='needs_user'?'hot':''}">${E(L[i.status]||i.status)}${i.status!=='done'&&prog(i)?' '+Math.round(100*prog(i))+'%':''}</span></summary><div class="body"><ul class="checks">${checks(i).map(c=>`<li class="${c.done?'y':''}">${E(c.text)}${c.evidence?' '+(pr(c.evidence)||E(c.evidence)):''}${!c.done&&c.steps?` <span class="meta">(${{0.25:'started',0.5:'built',0.75:'tested, waiting for review or merge'}[Math.max(0,...Object.values(c.steps).map(s=>+s.to||0))]||'started'})</span>`:''}</li>`).join('')}</ul>${i.note?`<p>${E(i.note)}</p>`:''}<p class="meta">${[who(i)&&'Agent: '+who(i),i.reviewer&&'AI-reviewed by '+E(i.reviewer),i.verified_at&&'Checked against pull request and tests',(i.depends_on||[]).length&&'After '+E(i.depends_on.join(', '))].filter(Boolean).join('. ')} ${(i.prs||[]).map(pr).join(' ')}</p></div></details>`).join('')}</div>`:''}).join('')||'<p>No items here right now.</p>');
+ put('all',rs.map(r=>{const l=items.filter(i=>i.repo===r&&ok(i));return l.length?`<div class="repo" id="repo-${E(r)}"><h3><span>${E(repos[r].label||r)}</span><span>${f1(pc(items.filter(i=>i.repo===r)))}%</span></h3>${l.map(i=>`<details data-i="${E(i.id)}"${open.has(i.id)?' open':''}><summary><span class="id">${E(i.id)}</span><span>${E(i.title)}</span><span class="s ${i.status==='done'?'fin':ACT.includes(i.status)||i.status==='needs_user'?'hot':''}">${E(L[i.status]||i.status)}${i.status!=='done'&&prog(i)?' '+Math.round(100*prog(i))+'%':''}</span></summary><div class="body"><ul class="checks">${checks(i).map(c=>`<li class="${c.done?'y':''}">${E(c.text)}${c.evidence?' '+(pr(c.evidence)||E(c.evidence)):''}${!c.done&&c.steps?` <span class="meta">(${{0.25:'started',0.5:'built',0.75:'tested, waiting for review or merge'}[Math.max(0,...Object.values(c.steps).map(s=>+s.to||0))]||'started'})</span>`:''}</li>`).join('')}</ul>${i.note?`<p>${E(i.note)}</p>`:''}<p class="meta">${[who(i)&&'Agent: '+who(i),i.reviewer&&'Reviewer '+E(i.reviewer),i.risk==='high'&&'High risk · two reviews required',i.verification&&['review','second_review','merge','tests'].filter(k=>i.verification[k]).map(k=>k.replace('_',' ')+' '+pr(i.verification[k])).join(' · '),i.verification&&E(i.verification.commit.slice(0,12)),...(i.history||[]).map(h=>'Reopened '+E(new Date(h.until).toLocaleString())+' · '+E(h.reason)),i.verified_at&&'Checked against pull request and tests',(i.depends_on||[]).length&&'After '+E(i.depends_on.join(', '))].filter(Boolean).join('. ')} ${(i.prs||[]).map(pr).join(' ')}</p></div></details>`).join('')}</div>`:''}).join('')||'<p>No items here right now.</p>');
  put('log',logs.slice(0,30).map(x=>`<li><b>${E(repos[x.repo]?.label||x.repo||'Campaign')}</b> <span class="meta">${E(ago(x.at))}</span><p>${E(x.text)} ${x.link?pr(x.link):''}</p></li>`).join('')||'<li>Updates appear here once agents start.</li>');
  pace?.();burn?.();burn?.agents();
 }
