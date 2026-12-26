@@ -11,9 +11,28 @@ const progAt=(i,t)=>{if(fin(i)<=t)return 1;const c=checks(i);return c.length?Mat
 // Each check may hold `steps`: [{at, to}], where `to` is 0.25 started, 0.5 built, 0.75 tested and waiting for review or merge.
 const steps=c=>(Array.isArray(c.steps)?c.steps:Object.values(c.steps||{})).map(s=>({t:clamp(Date.parse(s.at)||NOW()),to:Math.min(.75,+s.to||0)}));
 const wipAt=(i,t)=>{if(fin(i)<=t)return 1;const c=checks(i);return c.length?Math.min(.9,c.reduce((a,x)=>a+(tick(i,x)<=t?1:steps(x).reduce((m,s)=>s.t<=t?Math.max(m,s.to):m,0)),0)/c.length):0};
-const pcAt=(l,t,g=progAt)=>{let a=0,b=0;for(const i of l){a+=(+i.weight||0)*g(i,t);b+=+i.weight||0}return b?100*a/b:0};
-const pts=l=>{const now=NOW(),s=new Set([S0,now]);for(const i of l){for(const t of [fin(i),...checks(i).map(c=>tick(i,c))])if(t>S0&&t<=now)s.add(t)}return[...s].sort((a,b)=>a-b).map(t=>({t,v:pcAt(l,t)}))};
-const ptsW=l=>{const now=NOW(),s=new Set([S0,now]);for(const i of l)for(const t of [fin(i),...checks(i).flatMap(c=>[tick(i,c),...steps(c).map(q=>q.t)])])if(t>S0&&t<=now)s.add(t);return[...s].sort((a,b)=>a-b).map(t=>({t,v:pcAt(l,t,wipAt)}))};
+// Old generations remain visible until a reopen event. A revoked audit
+// still counts in its original interval, never after invalidation.
+const generations=i=>[...(i.history||[]),i];
+const atTime=(i,t)=>(i.history||[]).find(h=>t<Date.parse(h.until))||i;
+const pcAt=(l,t,g=progAt)=>{
+ let a=0,b=0;
+ for(const i of l){a+=(+i.weight||0)*g(atTime(i,t),t);b+=+i.weight||0}
+ const {camp,items}=data();
+ const audited=[...(camp.past_audits||[]),camp.audit].some(x=>x&&Date.parse(x.at)<=t&&(!x.until||t<Date.parse(x.until)));
+ return b?Math.min(l===items&&!audited?99.9:100,100*a/b):0;
+};
+const points=(l,partial)=>{
+ const now=NOW(),s=new Set([S0,now]),{camp}=data();
+ const add=t=>{if(t>S0&&t<=now)s.add(t)};
+ for(const audit of [...(camp.past_audits||[]),camp.audit])if(audit)add(Date.parse(audit.at));
+ for(const item of l)for(const i of generations(item)){
+  add(fin(i));add(Date.parse(i.until));
+  for(const c of checks(i)){add(tick(i,c));if(partial)steps(c).forEach(q=>add(q.t))}
+ }
+ return [...s].sort((a,b)=>a-b).map(t=>({t,v:pcAt(l,t,partial?wipAt:progAt)}));
+};
+const pts=l=>points(l,false),ptsW=l=>points(l,true);
 const span=ms=>{const m=Math.round(ms/6e4);return m<60?m+' min':Math.floor(m/60)+' h'+(m%60?' '+m%60+' min':'')};
 const clock=(t,day)=>new Date(t).toLocaleString([],{...(day?{weekday:'short'}:{}),hour:'numeric',minute:'2-digit'});
 const step=(p,x,y)=>p.map((q,k)=>k?`H${x(q.t).toFixed(1)}V${y(q.v).toFixed(1)}`:`M${x(q.t).toFixed(1)} ${y(q.v).toFixed(1)}`).join('');
@@ -22,7 +41,7 @@ function pace(){
  setup();
  const {items,repos,logs}=data();
  const box=$('pace'),W=Math.max(280,box.clientWidth||600),H=W<520?220:270,L=48,R=62,T=16,Bt=34,p=pts(items),now=p[p.length-1].t,cur=p[p.length-1].v,q2=ptsW(items),wip=q2[q2.length-1].v;
- const top=[20,25,30,40,50,60,80,100].find(n=>n>=Math.max(cur,wip)*1.15)||100,x=t=>L+(W-L-R)*(t-S0)/Math.max(1,now-S0),y=v=>T+(H-T-Bt)*(1-v/top);
+ const top=[20,25,30,40,50,60,80,100].find(n=>n>=Math.max(...p.map(q=>q.v),...q2.map(q=>q.v))*1.15)||100,x=t=>L+(W-L-R)*(t-S0)/Math.max(1,now-S0),y=v=>T+(H-T-Bt)*(1-v/top);
  const mv=[S0,...p.filter((q,k)=>k&&q.v>p[k-1].v+1e-9).map(q=>q.t),now],stalls=[];
  for(let k=1;k<mv.length;k++)if(mv[k]-mv[k-1]>=STALL)stalls.push([mv[k-1],mv[k]]);
  const mins=(now-S0)/6e4,st=[5,10,15,30,60,120,180,360,720,1440,2880].find(s=>mins/s<=(W-L-R)/88)||4320,off=new Date(S0).getTimezoneOffset(),ms=st*6e4,day=mins>1080,xt=[];
@@ -39,6 +58,7 @@ function pace(){
  const moves=[];
  const total=items.reduce((a,i)=>a+(+i.weight||0),0)||1;
  for(const i of items){const c=checks(i);for(const k of c){const t=tick(i,k);if(t>S0&&t<Infinity)moves.push({t,i,text:k.text,gain:100*(+i.weight||0)/c.length/total})}const f=fin(i);if(f>S0&&f<Infinity)moves.push({t:f,i,text:'Checked a second time and finished: '+i.title})}
+ for(const i of items)for(const h of i.history||[])moves.push({t:Date.parse(h.until),i,text:"Reopened "+i.id+" · "+h.reason});
  moves.sort((a,b)=>b.t-a.t);
  put('moves',moves.slice(0,6).map(m=>`<li><b>${E(repos[m.i.repo]?.label||m.i.repo)}</b> <span class="meta">${E(clock(m.t,1))}${m.gain?', +'+m.gain.toFixed(1)+'%':''}</span><p>${E(m.text)}</p></li>`).join('')||'<li>No check has passed since the agents started.</li>');
  const run=names().filter(r=>repos[r].now||items.some(i=>i.repo===r&&(ACT.includes(i.status)||i.status==='blocked'||i.status==='needs_user')));

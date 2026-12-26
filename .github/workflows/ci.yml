@@ -28,3 +28,11 @@ jobs:
           python-version: '3.13'
       - run: pip install playwright==1.55.0 && python -m playwright install --with-deps chromium
       - run: python tests/browser.py
+        env:
+          PREVIEW: '1'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-previews
+          path: |
+            /tmp/light.png
+            /tmp/dark.png

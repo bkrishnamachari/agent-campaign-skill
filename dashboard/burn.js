@@ -25,7 +25,7 @@ function burn(){
   return`<li><b>${E(q.label||q.id)}</b><p>${E(amount(q,z.v))} used${e&&e.rate!=null?', '+E(amount(q,e.rate))+' an hour lately':''}</p><p class="meta${early?' late':''}">${left?(early?'At that pace it runs out in about '+E(span(left)):'At that pace it lasts until it resets')+(reset?(early?', and it resets ':', ')+E(clock(reset)):''):reset?'Resets '+E(clock(reset)):''}</p><p class="meta">Read ${E(ago(z.t))}</p></li>`}).join(''));
 }
 const ROLE=['coordinator','lead','builder','reviewer'],many={coordinator:'coordinators',lead:'leads',builder:'builders',reviewer:'reviewers'};
-const running=()=>list(data().agents).filter(a=>!a.stopped_at),stale=a=>!(NOW()-Date.parse(a.updated_at)<=MINS('agent_stale_minutes',45)),active=()=>running().filter(a=>!stale(a));
+const running=()=>list(data().agents).filter(a=>!a.stopped_at),stale=a=>!(NOW()-Date.parse(a.updated_at)<MINS('agent_stale_minutes',15)),active=()=>running().filter(a=>!stale(a));
 burn.count=()=>data().agents?active().length:null;
 burn.agents=()=>{const {repos}=data(),run=running(),act=active(),c=ROLE.map(k=>[k,act.filter(a=>a.role===k).length]).filter(q=>q[1]);$('agentBox').hidden=!data().agents;
  put('agentSum',`<b>${act.length}</b> active${c.length?': '+c.map(([k,n])=>n+' '+(n===1?k:many[k])).join(', '):''}${run.length>act.length?`. <span class="late">${run.length-act.length} silent, so not counted</span>`:''}`);

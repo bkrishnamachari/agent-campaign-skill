@@ -1,0 +1,143 @@
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1] / "dashboard"
+sys.path.insert(0, str(ROOT))
+import policy
+
+URL = "https://example.org/pr/1"
+PROOF = f"--commit {'a'*40} --merge {URL}/merge --review {URL}/review --tests {URL}/test"
+AUDIT = f"audit --auditor fresh --report {URL}/audit --green r={URL}/ci"
+
+
+class Board(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.path = Path(folder.name) / "data.json"
+        self.cmd("init Test --mode light")
+        self.d = self.read()
+        self.d["repos"]["r"] = {"label": "R"}
+        self.d["items"]["A"] = dict(repo="r", status="todo", size="S", weight=1, title="Task",
+                                    checks={"x": {"text": "works", "done": False}})
+        self.write()
+
+    def write(self):
+        self.path.write_text(json.dumps(self.d))
+
+    def read(self):
+        return json.loads(self.path.read_text())
+
+    def cmd(self, args, fail=False):
+        before = self.path.read_bytes() if self.path.exists() else None
+        result = subprocess.run([sys.executable, str(ROOT / "board.py"), "--data", str(self.path),
+                                 *args.split()], text=True, capture_output=True)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertEqual(bool(result.returncode), fail, (args, result.stderr, result.stdout))
+        if fail:
+            self.assertEqual(self.path.read_bytes(), before)
+        return result.stdout
+
+    def prepare(self, key="A"):
+        self.cmd(f"pass {key} x --evidence {URL}")
+        self.cmd(f"set {key} --status merged_shared --agent B --reviewer R --pr {URL}")
+
+    def test_no_premature_completion(self):
+        self.cmd("finish", True)
+        self.cmd(f"pass A x --evidence {URL}")
+        self.cmd("verify A " + PROOF, True)
+        self.cmd("set A --status merged_shared")
+        self.cmd("verify A " + PROOF, True)
+        self.cmd(f"set A --agent B --reviewer b --pr {URL}")
+        self.cmd("verify A " + PROOF, True)
+        self.cmd("set A --reviewer R")
+        self.cmd("verify A " + PROOF.replace("https:", "http:"), True)
+        self.cmd("verify A " + PROOF.replace("a"*40, "bad"), True)
+
+    def test_high_risk(self):
+        self.d["items"]["A"]["risk"] = "high"
+        self.write()
+        self.prepare()
+        self.cmd("verify A " + PROOF, True)
+        self.cmd("verify A " + PROOF + f" --second-reviewer R --second-review {URL}/two", True)
+        self.cmd("verify A " + PROOF + f" --second-reviewer S --second-review {URL}/two")
+
+    def test_audit(self):
+        self.prepare()
+        self.cmd(AUDIT, True)
+        self.cmd("verify A " + PROOF)
+        self.assertIn("99.9% done", self.cmd("summary"))
+        self.cmd("finish", True)
+        self.cmd(AUDIT.replace("fresh", "B"), True)
+        self.cmd(AUDIT.replace("r=", "wrong="), True)
+        self.cmd(AUDIT)
+        self.assertIn("100.0% done", self.cmd("summary"))
+        self.cmd("finish")
+        self.cmd("set A --status blocked --ask broken", True)
+        self.d = self.read()
+        self.d["items"]["A"]["title"] = "Changed"
+        self.write()
+        self.cmd("validate", True)
+
+    def test_cascade(self):
+        self.d["items"]["D"] = dict(self.d["items"]["A"], depends_on=["A"])
+        self.write()
+        self.prepare("D")
+        self.cmd("verify D " + PROOF, True)
+        self.prepare()
+        self.cmd("verify A " + PROOF)
+        self.cmd("verify D " + PROOF)
+        self.cmd(AUDIT)
+        self.cmd("finish")
+        self.cmd("reopen A --reason regression")
+        d = self.read()
+        self.assertNotIn("audit", d["campaign"])
+        self.assertNotIn("as_of", d["campaign"])
+        self.assertTrue(d["campaign"]["past_audits"])
+        for i in d["items"].values():
+            self.assertFalse(i["checks"]["x"]["done"])
+            self.assertNotIn("verified_at", i)
+            self.assertIn("verification", i["history"][0])
+        self.assertIn("0.0% done", self.cmd("summary"))
+
+    def test_capacity_and_priority(self):
+        self.cmd("agent C --role coordinator")
+        self.assertIn("build A", self.cmd("summary"))
+        self.cmd("set A --status in_review")
+        self.assertIn("review A", self.cmd("summary"))
+        self.cmd("agent R --role reviewer")
+        self.cmd("agent B --role builder", True)
+        self.cmd("agent R --stop")
+        self.cmd("agent B --role builder")
+        self.cmd("step A x 0.25")
+        self.cmd("step A x 0.25", True)
+        self.cmd("step A x 0.75")
+        self.cmd("step A x 0.5", True)
+
+    def test_independent_monitor(self):
+        self.path.with_suffix(".json.lock").touch()
+        self.assertIn("Missing coordinator", self.cmd("watch", True))
+        time = "2026-01-01T00:00:00Z"
+        self.d["campaign"]["started_at"] = time
+        self.d["agents"]["C"] = dict(role="coordinator", updated_at=time)
+        self.d["items"]["A"]["status"] = "in_progress"
+        alerts = lambda t: " ".join(policy.watch(self.d, "2026-01-01T"+t+":00Z"))
+        self.assertFalse(alerts("00:14"))
+        self.assertIn("check job", alerts("00:15"))
+        self.assertIn("replace", alerts("00:30"))
+        self.d["agents"]["C"]["updated_at"] = "2026-01-01T00:45:00Z"
+        self.assertEqual(alerts("00:45"), "A: no progress for 45 min, diagnose")
+        self.assertIn("escalate", alerts("01:00"))
+        self.d["campaign"]["thresholds"] = dict(diagnose=70, escalate=90)
+        self.assertNotIn("progress", alerts("01:00"))
+
+    def test_sample(self):
+        data = json.loads((ROOT / "data.json").read_text())
+        self.assertFalse(list(policy.issues(data)))
+        self.assertFalse(list(policy.watch(data, "2026-12-25T00:00:00Z")))
+        self.assertEqual((ROOT / "data.js").read_text(), "window.CAMPAIGN_DATA = " +
+                         json.dumps(data, ensure_ascii=False, indent=1) + ";\n")

@@ -1,0 +1,48 @@
+"""Offline dashboard smoke tests against the shipped sample and a regression."""
+import json
+import os
+import shutil
+import tempfile
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+root = Path(__file__).resolve().parents[1] / "dashboard"
+with sync_playwright() as p:
+    browser = p.chromium.launch(executable_path=os.getenv("CHROMIUM"))
+    for width, theme in [(390, "dark"), (1440, "light")]:
+        page = browser.new_page(viewport={"width": width, "height": 1000}, color_scheme=theme)
+        errors = []
+        page.on("pageerror", lambda exc: errors.append(str(exc)))
+        page.route("https://**/*", lambda route: route.abort())
+        page.goto((root / "index.html").as_uri())
+        page.wait_for_selector("#pace svg", timeout=5000)
+        assert page.locator("#pct").inner_text() == "46.8"
+        assert "12 slots" in page.locator("#health").inner_text()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        page.locator("#t-done").click()
+        assert page.locator("details").count() == 4
+        page.locator("#t-all").click()
+        assert page.locator("details").count() == 16
+        if os.getenv("PREVIEW"):
+            page.screenshot(path=f"/tmp/{theme}.png", full_page=True)
+        d = json.loads((root / "data.json").read_text())
+        old = d["items"]["RB2"]
+        item = dict(old, status="blocked", ask="Regression", verified_at=None, verification=None,
+                    history=[dict(old, until="2026-03-03T01:19:00Z", reason="Regression")],
+                    checks={"1": {"text": "test", "done": False}})
+        d["items"] = {"RB2": item}
+        d["campaign"]["past_audits"] = [{"at": old["verified_at"], "until": item["history"][0]["until"]}]
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "board"
+            shutil.copytree(root, folder)
+            (folder / "data.js").write_text("window.CAMPAIGN_DATA="+json.dumps(d))
+            page.goto((folder / "index.html").as_uri())
+            page.wait_for_selector("#pace svg", timeout=5000)
+        assert page.locator("#pct").inner_text() == "0.0"
+        assert "1 reopen" in page.locator("#health").inner_text()
+        assert "Reopened" in page.locator("#moves").inner_text()
+        assert "V16.0" in page.locator("#pace path.ln").get_attribute("d")
+        assert not errors, errors
+        page.close()
+    browser.close()
+print("Light desktop, dark mobile, filtering and regression history passed")
