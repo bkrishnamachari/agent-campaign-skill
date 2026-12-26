@@ -29,13 +29,9 @@ The CLI validates records offline. The coordinator must inspect the linked evide
 
 The board shows weighted progress, work in progress, usage, stalled items, occupied slots, audit status, dependencies and evidence. Open the sample locally in light or dark mode. The latest successful [CI runs](https://github.com/bkrishnamachari/agent-campaign-skill/actions/workflows/ci.yml) include desktop and mobile screenshots in the **dashboard-previews** artifact.
 
-<details>
-<summary>Original layout examples with fictional data (before v1.1)</summary>
+![Campaign health, progress and usage on desktop](pictures/desktop.webp)
 
-![Original light dashboard](pictures/dashboard-light.png)
-
-[Original dark dashboard](pictures/dashboard-dark.png)
-</details>
+[Mobile dashboard in dark mode](pictures/mobile.webp)
 
 Remove the Google Fonts link in `index.html` for a fully offline page.
 

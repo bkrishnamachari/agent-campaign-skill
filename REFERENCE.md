@@ -19,13 +19,17 @@ Open `dashboard/index.html` in a browser. It reads the data again every 30 secon
 ## Start your own board
 
 ```
-mkdir -m 700 campaign-private
-cp dashboard/*.js dashboard/*.py dashboard/index.html campaign-private/
-cd campaign-private
-python3 board.py init "Spring clean-up" --mode light --cap 2
+(
+  set -e
+  board="$HOME/campaign-private"
+  mkdir -m 700 "$board"
+  cp dashboard/source.js dashboard/pace.js dashboard/burn.js dashboard/health.js dashboard/*.py dashboard/index.html "$board/"
+  cd "$board"
+  python3 board.py init "Spring clean-up" --mode light --cap 2
+) && cd "$HOME/campaign-private"
 ```
 
-Use a fresh private directory for each board. Add repos and items to the generated `data.json` before starting agents. Run `python3 board.py validate` and `python3 board.py build`. The build replaces the sample `data.js`. Use unique IDs for people and agents across all roles. Keep the record and its backups private.
+Use a fresh private directory for each board. Add repos and items to the generated `data.json` before starting agents. Run `python3 board.py validate` and `python3 board.py build`. The build generates `data.js` from your inventory. Use unique IDs for people and agents across all roles. Keep the record and its backups private.
 
 For a v1.0 board, back up the folder first. Copy the new scripts and HTML without replacing your data. Set a cap that accommodates running agents. For completed non-baseline work, populate the verification fields described below using actual evidence or reopen the item. Review the inventory before rebuilding. Do not label missing evidence as baseline.
 
