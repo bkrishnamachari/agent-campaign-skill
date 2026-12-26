@@ -30,6 +30,31 @@ Use a fresh private directory for each board. Add repos and items to the generat
 
 For a v1.0 board, back up the folder first. Copy the new scripts and HTML without replacing your data. Set a cap that accommodates running agents. For completed non-baseline work, populate the verification fields described below using actual evidence or reopen the item. Review the inventory before rebuilding. Do not label missing evidence as baseline.
 
+## Monorepo mode
+
+Follow the private setup above, replacing `--mode light --cap 2` with `--mode monorepo --cap 6`. From the fresh board directory, import the [example inventory](examples/monorepo.json) using its local filename. Replace the example with actual packages, paths and checks before running real work.
+
+```sh
+python3 - /path/to/agent-campaign-skill/examples/monorepo.json <<'PYTHON'
+import json, pathlib, sys
+path = pathlib.Path("data.json")
+board = json.loads(path.read_text())
+if board["campaign"]["mode"] != "monorepo" or board["items"] or board["repos"]:
+    sys.exit("Use an empty monorepo board")
+board.update(json.loads(pathlib.Path(sys.argv[1]).read_text()))
+path.write_text(json.dumps(board, indent=2))
+PYTHON
+python3 board.py validate && python3 board.py build
+python3 board.py summary
+python3 board.py set P1 --status in_progress --agent contracts-builder
+```
+
+Use exactly one repo. Every item has a `workstream` label, a nonempty list of `paths` and optional `depends_on` IDs. Paths are literal, case-sensitive Git file or directory names with forward slashes, relative to the root. Use canonical spelling without globs, aliases or trailing slashes. Shared read-only inputs need no reservation. Record logical dependencies separately from paths.
+
+The summary recommends a disjoint batch. The CLI checks again under the board lock. Active items reserve paths through review and shared-merge verification. A directory conflicts with its descendants. Unfinished prerequisites and cycles prevent premature starts. In the example P1 and P4 share a lockfile. Once P1 is verified, P2, P3 and P4 can proceed concurrently. P5 waits for all three.
+
+A reservation governs board assignments only. It cannot stop arbitrary Git writes. Use the same physical board for all writers. A custom database needs equivalent transactional checks. Stop the writer before marking work blocked, waiting for the user or queued, as these states release paths. To transfer ownership, block with an explicit reason, then claim with the new agent. Verify actual paths in review. Run `audit` with a single `--green platform=URL` pointing to the complete workspace checks.
+
 ## Monitoring and allocation
 
 Full mode defaults to six slots. Light mode defaults to two and permits one repo. All running agents, including silent ones, occupy slots until stopped. The coordinator should register itself with `python3 board.py agent hub --role coordinator`. A light-mode coordinator may build and perform lead duties. Keep one slot available for independent review. Use `summary` for suggested assignments, then adjust for deadlines, budget and actual throughput.

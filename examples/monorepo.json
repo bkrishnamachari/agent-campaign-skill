@@ -1,0 +1,134 @@
+{
+  "repos": {
+    "platform": {
+      "label": "Platform"
+    }
+  },
+  "items": {
+    "P1": {
+      "repo": "platform",
+      "workstream": "Contracts",
+      "paths": [
+        "packages/events",
+        "pnpm-lock.yaml"
+      ],
+      "depends_on": [],
+      "title": "Add versioned events",
+      "size": "M",
+      "weight": 3,
+      "status": "todo",
+      "risk": "high",
+      "checks": {
+        "1": {
+          "text": "Old clients decode existing events",
+          "done": false
+        },
+        "2": {
+          "text": "Generated types match the schema",
+          "done": false
+        }
+      }
+    },
+    "P2": {
+      "repo": "platform",
+      "workstream": "API",
+      "paths": [
+        "services/api"
+      ],
+      "depends_on": [
+        "P1"
+      ],
+      "title": "Serve versioned events",
+      "size": "M",
+      "weight": 3,
+      "status": "todo",
+      "risk": "standard",
+      "checks": {
+        "1": {
+          "text": "API contract tests pass",
+          "done": false
+        },
+        "2": {
+          "text": "Compatibility tests cover the old client",
+          "done": false
+        }
+      }
+    },
+    "P3": {
+      "repo": "platform",
+      "workstream": "Web",
+      "paths": [
+        "apps/web"
+      ],
+      "depends_on": [
+        "P1"
+      ],
+      "title": "Render both event versions",
+      "size": "M",
+      "weight": 3,
+      "status": "todo",
+      "risk": "standard",
+      "checks": {
+        "1": {
+          "text": "UI tests cover both versions",
+          "done": false
+        },
+        "2": {
+          "text": "Browser smoke test passes",
+          "done": false
+        }
+      }
+    },
+    "P4": {
+      "repo": "platform",
+      "workstream": "Build",
+      "paths": [
+        "tools/build",
+        "pnpm-lock.yaml"
+      ],
+      "depends_on": [],
+      "title": "Refresh workspace tooling",
+      "size": "M",
+      "weight": 3,
+      "status": "todo",
+      "risk": "standard",
+      "checks": {
+        "1": {
+          "text": "Frozen install succeeds",
+          "done": false
+        },
+        "2": {
+          "text": "Workspace builds from a clean checkout",
+          "done": false
+        }
+      }
+    },
+    "P5": {
+      "repo": "platform",
+      "workstream": "Integration",
+      "paths": [
+        "tests/e2e"
+      ],
+      "depends_on": [
+        "P2",
+        "P3",
+        "P4"
+      ],
+      "title": "Exercise the full event pipeline",
+      "size": "M",
+      "weight": 3,
+      "status": "todo",
+      "risk": "standard",
+      "checks": {
+        "1": {
+          "text": "End-to-end tests pass on the shared branch",
+          "done": false
+        },
+        "2": {
+          "text": "Full workspace suite passes",
+          "done": false
+        }
+      }
+    }
+  }
+}

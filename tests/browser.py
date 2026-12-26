@@ -42,6 +42,25 @@ with sync_playwright() as p:
         assert "1 reopen" in page.locator("#health").inner_text()
         assert "Reopened" in page.locator("#moves").inner_text()
         assert "V16.0" in page.locator("#pace path.ln").get_attribute("d")
+        d.update(json.loads((root.parent / "examples/monorepo.json").read_text()))
+        d["campaign"] = dict(mode="monorepo", started_at="2026-03-02T16:00:00Z",
+                             as_of="2026-03-03T01:20:00Z")
+        d.update(agents={}, usage={}, log=[])
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "mono"
+            shutil.copytree(root, folder)
+            (folder / "data.js").write_text("window.CAMPAIGN_DATA="+json.dumps(d))
+            page.goto((folder / "index.html").as_uri())
+            page.locator('[data-stream="API"]').click(timeout=5000)
+            assert page.locator("details").count() == 1
+            page.locator("details summary").click()
+            assert "services/api" in page.locator("details").inner_text()
+            page.locator("#t-done").click()
+            assert page.locator("details").count() == 0
+            page.locator('.bar button[data-i="P3"]').click()
+            assert page.locator("details").count() == 5
+            assert page.locator('details[data-i="P3"]').get_attribute("open") is not None
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         assert not errors, errors
         page.close()
     browser.close()

@@ -1,11 +1,11 @@
 ---
 name: agent-campaign
-description: Run a big to-do list with several AI agents at once, with independent reviews, a shared non-main branch, saved state that survives interruptions, and a live dashboard of percent done, usage and who is doing what. Use when the user asks to orchestrate agents, run a campaign or close out a backlog.
+description: Coordinate parallel AI agents in one large monorepo or across multiple repositories, with independent reviews, a shared non-main branch, saved state that survives interruptions, and a live dashboard of percent done, usage and who is doing what. Use when the user asks to orchestrate agents, run a campaign or close out a backlog.
 ---
 
-# Agent campaign v1.1
+# Agent campaign v1.2
 
-Take a long list of work, usually across several repos, and close it out with parallel agents. The user stays almost entirely hands off, yet can see at any moment what is done, who is doing what, how fast usage is going, what is left and what needs them.
+Take a long list of work, in a complex monorepo or across several repos, and close it out with parallel agents. The user stays almost entirely hands off, yet can see at any moment what is done, who is doing what, how fast usage is going, what is left and what needs them.
 
 Four habits carry a campaign:
 
@@ -27,7 +27,7 @@ It works with any capable model and any agent tool. Use what you have:
 | Usage readings | Ask the user for the figure shown in their app, or leave the usage chart empty. Never invent one |
 | A choice of model or effort | Leave the fields empty and scale with the number of agents instead |
 
-The dashboard template, reference and pictures are at https://github.com/bkrishnamachari/agent-campaign-skill. This is v1.1. Section 7 is enough to rebuild the board if you can't reach it.
+The dashboard template, reference and pictures are at https://github.com/bkrishnamachari/agent-campaign-skill. This is v1.2. Section 7 is enough to rebuild the board if you can't reach it.
 
 ## 1. Survey first, change nothing
 
@@ -44,6 +44,16 @@ Turn the list into an inventory: one entry per item with a stable id, repo, titl
 
 Open-ended items ("improve coverage") get a finish line in advance, such as one ambitious measured round against a target set before the run.
 
+### One complex monorepo
+
+Choose `monorepo` for a single project with multiple interdependent packages, services or subsystems. Use one physical repo record, one shared integration branch, one global cap and one final PR. In this mode apply the lead instructions per workstream. One integration lead owns the shared branch and serializes merges. Within the cap a lead can cover several workstreams. Report per workstream as well as overall.
+
+1. Read workspace manifests, build targets, ownership rules, generated-file instructions and path-specific guidance. Map producers, consumers, test targets and shared resources. Capture the baseline once at a common revision.
+2. Give each item one primary `workstream`, explicit repo-relative write `paths` and prerequisite item IDs in `depends_on`. Include lockfiles, shared config, migrations and generated outputs. Count cross-cutting changes once. Break dependency cycles with a reviewed interface or compatibility change before parallel implementation.
+3. Use a shared board and claim the item with `set ID --status in_progress --agent NAME` before editing. Only proceed on success. Use isolated branches, worktrees and build outputs. Avoid overlapping writes and shared test ports. If scope changes, stop the writer, reconcile paths with the coordinator and validate before resuming. Check the actual diff against the declared paths before review.
+4. Test the changed package and its affected consumers locally. Refresh against the latest integration tip, recheck affected interfaces and obtain renewed review if behavior changed. Only the integration lead lands approved changes. Keep hosted CI asynchronous during shared integration. Reopen failed work and affected consumers.
+5. Include an integration item depending on the participating streams, with end-to-end and workspace-wide acceptance checks. Run the full suite on the final candidate. The independent auditor checks cross-package behavior and the original scope before signing off on the single integrated result.
+
 ## 2. Agree everything in one round
 
 Reuse the user’s decisions and existing permissions. Skip questions already answered. Send one message with the item count, what is already done, and a short numbered list of real questions, each with your default, so that "use the defaults" is a full answer:
@@ -51,6 +61,7 @@ Reuse the user’s decisions and existing permissions. Skip questions already an
 - **Permissions:** installs (name the kinds and where), usage, and anything else agents would otherwise stop for. Ask once, for the whole campaign, **before any agent starts**, or some agent will install first and ask later.
 - **Model and effort:** default to medium effort, and high only where an agent judges its task hard.
 - **Size:** start with a global cap of six concurrent agents or the smaller platform limit, including coordinator, leads, builders, reviewers, auditors and agent-based monitors. A scheduled CLI probe uses no agent slot. Stay within CPU, RAM, disk, CI and usage budgets. Reserve review capacity. Count silent agents until confirmed stopped.
+- **Monorepo mode:** use the workstream plan above with six total slots by default.
 - **Light mode:** for a small single-repo list use two slots, one coordinator who assumes lead duties and can build in short, interruptible steps and one rotating independent reviewer. Skip separate leads, extra clones and live database setup. Use the folder board and a short recovery note. Rotate reviewers sequentially for high risk, and bring in a fresh auditor at the end. Keep the same evidence and approval rules.
 - **Order of priority,** for when usage runs short: what must be finished, then whatever is closest to done.
 - **Finish lines and definitions** that only the user can set.
@@ -159,7 +170,7 @@ One private page that redraws when its data changes. Copy the `dashboard/` folde
 **Data**
 - `campaign`: title, started_at, as_of (snapshot time), mode, cap, thresholds, checkpoint_at, target_at, deadline_at, audit and past_audits.
 - `repos/<id>`: label, order, now (one line), updated_at.
-- `items/<id>`: repo, title, size, weight (small 1, medium 3, large 8), status (todo, in_progress, in_review, merged_shared, needs_user, blocked, done), agent, effort, reviewer, prs, ask, note, depends_on, checks, verified_at, updated_at, risk, verification, history and started_at.
+- `items/<id>`: repo, title, workstream and paths in monorepo mode, size, weight (small 1, medium 3, large 8), status (todo, in_progress, in_review, merged_shared, needs_user, blocked, done), agent, effort, reviewer, prs, ask, note, depends_on, checks, verified_at, updated_at, risk, verification, history and started_at.
 - Each check: text, done, evidence (a link), `at` (when it passed), and `steps`, a list of `{at, to}` where `to` is 0.25 started, 0.5 built, 0.75 tested and waiting for review or merge.
 - `agents/<id>`: repo, role (coordinator, lead, builder, reviewer, auditor), item, doing, model, effort, started_at, updated_at, stopped_at.
 - `usage/<meter>`: label, unit (`%` of a limit, or `tokens`), resets_at, readings `[{at, value}]`. Use tokens only where a tool really reports them.

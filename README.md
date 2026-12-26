@@ -1,4 +1,4 @@
-# Agent campaign v1.1
+# Agent campaign v1.2
 
 [![Campaign checks](https://github.com/bkrishnamachari/agent-campaign-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/bkrishnamachari/agent-campaign-skill/actions/workflows/ci.yml)
 
@@ -7,14 +7,22 @@ Give an agent a backlog across one or several repositories. The [skill](SKILL.md
 ## Start a campaign
 
 1. Install this directory as `agent-campaign` in your tool's skills folder, or give the agent [SKILL.md](SKILL.md) and access to the dashboard files.
-2. Supply the list, constraints and priorities. Choose **light** for one small repo (two concurrent agents) or **full** for multiple workstreams (six total by default). Lower the cap if your platform has fewer slots.
+2. Supply the list, constraints and priorities. Choose **light** for one small repo (two concurrent agents), **monorepo** for one complex project, or **full** for several repositories (six total by default). Lower the cap if your platform has fewer slots.
 3. Open `dashboard/index.html` to explore the sample. For real work, follow the [private board setup](REFERENCE.md#start-your-own-board). Keep campaign records outside public repositories.
 
 > Run a light campaign on issues 12–16. Use two slots. Review the migration as high risk. Report after two hours and keep going. Aim to finish today. Leave the main merge to me.
 
 A checkpoint means report and continue. A target guides planning. A hard deadline means save state and stop by that time.
 
-## What changed in v1.1
+## One large monorepo
+
+> Run a monorepo campaign with six slots. Split the project into contracts, API, web, build and integration. Identify dependencies and shared files before assigning work. Keep one integration branch and show progress for each workstream.
+
+An API and a web client can advance together once their shared contract is verified. Two changes that both edit the workspace lockfile must take turns. The board checks declared write paths and dependencies when work starts, even when agents claim work concurrently. Filter the dashboard by workstream to see its progress and inspect each item's paths.
+
+Use the [five-workstream example](examples/monorepo.json) and [setup guide](REFERENCE.md#monorepo-mode). One repository gets one final integration PR and one set of hosted CI results covering the whole project.
+
+## Campaign controls
 
 - **Watch for stalls.** An external scheduler can run `python3 board.py watch` every five minutes. It checks the coordinator too. Silence prompts inspection at 15 minutes and recovery at 30. No measurable progress prompts diagnosis at 45 minutes and escalation at 60. All four are configurable.
 - **Use capacity where it helps.** One global cap includes leads, builders, reviewers and the coordinator. The summary suggests unassigned reviews and ready work that unlocks dependencies. Rebalance as results, usage and bottlenecks change.
