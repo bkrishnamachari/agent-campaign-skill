@@ -304,3 +304,25 @@ class Board(unittest.TestCase):
         self.cmd("verify A " + PROOF, True)
         self.cmd("set A --reviewer R")
         self.cmd("verify A " + PROOF)
+
+    def test_independence_survives_reopen(self):
+        self.search()
+        self.cmd("referee A first --judge J --calibrated yes --repeating yes --reason sweep")
+        self.cmd("retire A first")
+        self.cmd("agent W --stop")
+        self.cmd("agent B --role builder --item A")
+        self.cmd("attempt A second --worker B --branch try2 --fresh-from first", True)
+        self.cmd("agent B --stop")
+        self.cmd("reopen A --reason regression")
+        self.cmd("set A --status in_progress --agent New")
+        self.cmd("agent W --role reviewer")
+        for name in ["W", "B"]:
+            self.cmd(f"agent {name} --role reviewer")
+            self.cmd(f"explore A --metric ms --direction min --constraints safe --harness {URL} "
+                     f"--score 10 " + self.proof.replace("J", name), True)
+            self.cmd(f"agent {name} --stop")
+        self.prepare()
+        self.cmd("set A --reviewer W")
+        self.cmd("verify A " + PROOF, True)
+        self.cmd("set A --reviewer R")
+        self.cmd("verify A " + PROOF)

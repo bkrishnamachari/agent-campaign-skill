@@ -42,24 +42,20 @@ def best(search):
     return choose(search["results"], key=lambda r: r["score"])
 
 
-def workers(search):
-    return {policy.identity(t["worker"]) for t in search["attempts"].values()}
-
-
 def check(data, item, s):
     """Validate stored records too, including after an agent or owner changes."""
     trials = s["attempts"]
     if s["direction"] not in ("min", "max") or not policy.link(s["harness"]) or not s["results"]:
         raise ValueError("invalid evaluation plan")
-    builders = workers(s) | {policy.identity(item.get("agent"))}
+    builders = policy.builders(item)
     if item.get("agent") != s["owner"]:
         raise ValueError("keep the integration owner until reopen")
-    if "" in builders:
+    if not policy.identity(item.get("agent")):
         raise ValueError("assign an owner and named workers")
     active = set()
     branches = set()
     for key, t in trials.items():
-        if not key.strip() or not t["branch"].strip() or t["branch"] in branches:
+        if not key.strip() or not policy.identity(t["worker"]) or not t["branch"].strip() or t["branch"] in branches:
             raise ValueError("use unique attempt IDs and isolated branches")
         branches.add(t["branch"])
         if "target" in t and not math.isfinite(t["target"]):
@@ -127,15 +123,15 @@ def apply(data, item, a, stamp):
     if a.do == "attempt":
         if a.attempt in trials:
             sys.exit("Use a new attempt ID")
+        if a.fresh_from is not None and policy.identity(a.worker) in policy.prior_participants(item):
+            sys.exit("Use a fresh worker with no prior role on the item")
         t = trials[a.attempt] = dict(worker=a.worker, branch=a.branch, at=stamp,
                                     item=a.item, seed=best(s)["commit"])
         if a.target is not None:
             t["target"] = a.target
         if a.fresh_from is not None:
             prev = trials.get(a.fresh_from, {})
-            if (not prev.get("ended") or prev.get("decision") != "reset" or prev.get("replacement")
-                    or policy.identity(a.worker) in {policy.identity(v["worker"]) for v in trials.values()
-                                                   if v is not t}):
+            if not prev.get("ended") or prev.get("decision") != "reset" or prev.get("replacement"):
                 sys.exit("Retire a plateaued attempt and use a fresh worker")
             prev["replacement"] = a.attempt
             t["fresh_from"] = a.fresh_from
