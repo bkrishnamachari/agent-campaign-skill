@@ -46,6 +46,9 @@ def verification_errors(data, key):
         people.append(v.get("second_reviewer"))
         if not link(v.get("second_review")) or v.get("second_review") == v.get("review"):
             yield f"{key}: high risk requires a second review link"
+    competitors = {identity(t["worker"]) for t in i.get("search", {}).get("attempts", {}).values()}
+    if competitors.intersection(map(identity, people[1:])):
+        yield f"{key}: competing builders cannot approve the item"
     ids = set(map(identity, people))
     if "" in ids or len(ids) != len(people):
         yield f"{key}: need distinct builder and independent reviewer(s)"
@@ -162,9 +165,12 @@ def reopen(data, key, reason, stamp):
             continue
         history = i.setdefault("history", [])
         participants = [i.get("agent"), i.get("reviewer"), i.get("verification", {}).get("second_reviewer")]
+        if "search" in i:
+            for trial in i["search"]["attempts"].values():
+                trial.setdefault("ended", stamp)
         history.append({**{a: b for a, b in i.items() if a != "history"},
                         "until": stamp, "reason": reason, "participants": participants})
-        for field in ("verification", "verified_at", "baseline", "reviewer", "agent", "note", "started_at"):
+        for field in ("search", "verification", "verified_at", "baseline", "reviewer", "agent", "note", "started_at"):
             i.pop(field, None)
         i.update(status="blocked", ask=reason if k == key else f"Recheck after {key}: {reason}",
                  updated_at=stamp, prs=[], checks={n: {"text": c["text"], "done": False}
@@ -193,6 +199,9 @@ def watch(data, now):
     for k, i in data["items"].items():
         if i["status"] not in ACTIVE:
             continue
+        for name, trial in i.get("search", {}).get("attempts", {}).items():
+            if not trial.get("ended") and trial.get("decision") == "reset":
+                yield f"{k}/{name}: plateau, checkpoint and consider fresh start"
         times = [i.get("started_at", camp["started_at"])]
         for c in i["checks"].values():
             if c.get("at"):

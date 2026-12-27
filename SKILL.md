@@ -3,7 +3,7 @@ name: agent-campaign
 description: Coordinate parallel AI agents in one large monorepo or across multiple repositories, with independent reviews, a shared non-main branch, saved state that survives interruptions, and a live dashboard of percent done, usage and who is doing what. Use when the user asks to orchestrate agents, run a campaign or close out a backlog.
 ---
 
-# Agent campaign v1.2
+# Agent campaign v1.3
 
 Take a long list of work, in a complex monorepo or across several repos, and close it out with parallel agents. The user stays almost entirely hands off, yet can see at any moment what is done, who is doing what, how fast usage is going, what is left and what needs them.
 
@@ -27,7 +27,7 @@ It works with any capable model and any agent tool. Use what you have:
 | Usage readings | Ask the user for the figure shown in their app, or leave the usage chart empty. Never invent one |
 | A choice of model or effort | Leave the fields empty and scale with the number of agents instead |
 
-The dashboard template, reference and pictures are at https://github.com/bkrishnamachari/agent-campaign-skill. This is v1.2. Section 7 is enough to rebuild the board if you can't reach it.
+The dashboard template, reference and pictures are at https://github.com/bkrishnamachari/agent-campaign-skill. This is v1.3. Section 7 is enough to rebuild the board if you can't reach it.
 
 ## 1. Survey first, change nothing
 
@@ -145,6 +145,16 @@ Configure thresholds for known long jobs. Record job ID, expected duration, next
 **A refusal is an answer.** If a safety check or a permission stops a step, don't reword it or go round it. Report the check as not met, and carry on elsewhere.
 
 **Talk with the user.** Bring decisions one at a time, with a recommendation and what each choice sets off. If a step is theirs, say exactly what to press, or offer to do it on their word. A regular update holds the percent done and its change, one line per active repo, usage, and what needs the user, or that nothing does. Raise at once: a result that undermines the goal, a wrong assumption, a limit about to stop the work, or a target that won't be met. Don't guess when the work will end, and call nothing done that hasn't been checked.
+
+### Explore difficult items selectively
+
+At diagnosis or an early worker exit, ask an independent referee to inspect observable changes, tests and job activity. Has initial setup and calibration finished? Is the worker repeating the same approach without substantive progress? Recommend a fresh start only for two yes answers. Record the evidence. Resume with full notes for interruptions, waits, or a promising rewrite. Never stop a healthy job on a timer.
+
+For a measurable task, follow the [exploration walkthrough](REFERENCE.md#exploration-walkthrough). Keep the item claimed by one integration owner. Count every worker and judge against the cap. Reserve room for review. Give competing workers separate branches, workspaces and outputs, the same verified seed, and optionally different numeric targets. Do not relax path or dependency rules. Only the owner can propose the winner for integration.
+
+Keep the fixed harness outside worker control. Independently rerun correctness and the metric on each candidate in a clean tree. Preserve passing commits and record checkpoints immediately. Reassess the two gates after a breakthrough. Confirm a reset is still justified, save work, fence the old worker and retire its attempt. Keep full history privately. Give the replacement a clean snapshot, original instructions and constraints, plus only the allowlisted brief. Inspect it for accidental hints. Without a numeric evaluator, apply the same referee and recovery procedure manually using the last tested revision and log the decision. If isolation is unavailable, report it and resume normally.
+
+Review, integration, CI and audit rules still apply. Never use campaign percent as the optimization metric.
 
 ## 6. Usage, and stopping well
 

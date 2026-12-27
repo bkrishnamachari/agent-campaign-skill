@@ -1,4 +1,4 @@
-# Agent campaign v1.2
+# Agent campaign v1.3
 
 [![Campaign checks](https://github.com/bkrishnamachari/agent-campaign-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/bkrishnamachari/agent-campaign-skill/actions/workflows/ci.yml)
 
@@ -21,6 +21,16 @@ A checkpoint means report and continue. A target guides planning. A hard deadlin
 An API and a web client can advance together once their shared contract is verified. Two changes that both edit the workspace lockfile must take turns. The board checks declared write paths and dependencies when work starts, even when agents claim work concurrently. Filter the dashboard by workstream to see its progress and inspect each item's paths.
 
 Use the [five-workstream example](examples/monorepo.json) and [setup guide](REFERENCE.md#monorepo-mode). One repository gets one final integration PR and one set of hosted CI results covering the whole project.
+
+## Explore a difficult item
+
+> Try two independent approaches to reduce peak memory. Keep the same inputs and correctness tests. Start a fresh worker if an independent referee finds repeated tuning after calibration. Keep the best verified revision.
+
+Use this optional workflow in any mode with a reproducible metric and enough slots. One owner integrates. Workers use separate branches and can pursue different numeric targets. A judge checks candidates against a fixed evaluation plan. The next attempt starts from the best passing commit, even if later attempts regress.
+
+For an interruption, resume with full notes. For a plateau, export a [fresh brief](REFERENCE.md#exploration-walkthrough) without earlier speculation. The dashboard shows alternatives, referee decisions, fresh starts, best scores and gains per 1,000 tokens when usage is available. Scores never advance acceptance checks.
+
+The coordinator or host runs evaluations, isolates workspaces and starts workers. The CLI records evidence and recommends resets. Existing boards work unchanged. Inspired by [NanoClimb](https://github.com/paradigmxyz/nanoclimb).
 
 ## Campaign controls
 

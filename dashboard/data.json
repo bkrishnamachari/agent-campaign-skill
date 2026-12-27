@@ -342,7 +342,75 @@
      ]
     }
    },
-   "updated_at": "2026-03-03T00:25:00Z"
+   "updated_at": "2026-03-03T00:25:00Z",
+   "search": {
+    "owner": "builder",
+    "metric": "Photo import time (ms)",
+    "direction": "min",
+    "harness": "https://example.org/import",
+    "constraints": "Preserve all recipe fields",
+    "attempts": {
+     "b": {
+      "worker": "candidateb",
+      "branch": "photo/b",
+      "item": "RB1",
+      "at": "2026-03-03T01:12:00Z",
+      "ended": "2026-03-03T01:12:00Z",
+      "seed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "decision": "reset",
+      "replacement": "c"
+     },
+     "c": {
+      "worker": "candidatec",
+      "branch": "photo/c",
+      "item": "RB1",
+      "at": "2026-03-03T01:12:00Z",
+      "ended": "2026-03-03T01:12:00Z",
+      "seed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "fresh_from": "b",
+      "target": 400
+     }
+    },
+    "results": [
+     {
+      "at": "2026-03-03T01:12:00Z",
+      "attempt": null,
+      "judge": "hub",
+      "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "evidence": "https://example.org/tests/a",
+      "score": 520
+     },
+     {
+      "at": "2026-03-03T01:12:00Z",
+      "attempt": "b",
+      "judge": "hub",
+      "commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "evidence": "https://example.org/tests/b",
+      "score": 530,
+      "tokens": 4000
+     },
+     {
+      "at": "2026-03-03T01:12:00Z",
+      "attempt": "c",
+      "judge": "hub",
+      "commit": "cccccccccccccccccccccccccccccccccccccccc",
+      "evidence": "https://example.org/tests/c",
+      "score": 420,
+      "tokens": 6000
+     }
+    ],
+    "reviews": [
+     {
+      "at": "2026-03-03T01:12:00Z",
+      "attempt": "b",
+      "judge": "hub",
+      "reason": "Repeated cache size sweeps",
+      "calibrated": "yes",
+      "repeating": "yes",
+      "decision": "reset"
+     }
+    ]
+   }
   },
   "RB2": {
    "repo": "recipe-box",

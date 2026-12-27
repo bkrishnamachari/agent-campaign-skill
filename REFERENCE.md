@@ -200,3 +200,38 @@ Let the user read and only the agents write. Have agents read a record before th
 - **Third band:** agents at work, one row each: role and repo, task, model and effort, start or silence. Under it, two columns: being worked on, and needs you or blocked.
 - **Fourth band:** every item by repo with four filter buttons. Each item unfolds to its checks. **Last band:** latest updates.
 - On a phone everything becomes one column, in the same order.
+
+## Exploration walkthrough
+
+Copy all dashboard Python files, including `explore.py`. Run these commands in the private board folder. Assume an eligible item A, at least three slots, and a coordinator named J. Replace sample SHAs and links with real evidence. Inspect the harness revision, workload and correctness thresholds before starting. Fix the units and min/max direction for this item.
+
+```sh
+python3 board.py set A --status in_progress --agent W
+python3 board.py agent J --role coordinator
+python3 board.py agent W --role builder --item A
+python3 board.py agent X --role builder --item A
+python3 board.py explore A --metric 'peak MiB' --direction min \
+  --harness https://example.org/plan/1 --constraints 'All fixtures must pass unchanged' \
+  --score 100 --commit aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --judge J --evidence https://example.org/run/1
+python3 board.py attempt A one --worker W --branch try/one --target 95
+python3 board.py attempt A two --worker X --branch try/two --target 80
+python3 board.py checkpoint A one --score 92 --tokens 5000 \
+  --commit bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb --judge J --evidence https://example.org/run/2
+python3 board.py referee A two --judge J --calibrated yes --repeating yes \
+  --reason 'Three cache sweeps after baseline calibration, same design and score'
+python3 board.py watch
+```
+
+Watch exits 2 while alerts are active. A registered, active coordinator, lead or reviewer who did no building on the item records both gates. Any no recommends resume. A new best clears that attempt's pending reset. The referee can reassess before intervention. The host must confirm that X is stopped before releasing its slot.
+
+```sh
+python3 board.py retire A two
+python3 board.py agent X --stop
+python3 board.py agent Y --role builder --item A
+python3 board.py attempt A three --worker Y --branch try/three --fresh-from two
+python3 board.py handoff A three
+```
+
+Give Y only the printed JSON, applicable instructions and a clean snapshot of the named seed. Keep private notes, chat, old worktrees and the board outside that workspace. Each attempt pins its starting revision. Later improvements seed future attempts. Preserve reachable commits in the repository. A tie retains the first result. Use positive incremental measured tokens per checkpoint across all attempts, including unsuccessful work since the preceding measurement. Omit the flag if unknown. Efficiency covers recorded intervals only and disappears for incomplete measurements.
+
+After stopping workers, retire every open attempt and update agent status before moving to review. Recheck the winner against current integration. Competing builders cannot approve it. A change in evaluation rules or owner requires reopening, which archives the search and invalidates dependent evidence. The board serializes writes and checks declared identities. The host must enforce workspace separation and inspect the evidence, including that each SHA passed the same fixed harness.
