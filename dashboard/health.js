@@ -23,6 +23,30 @@ window.drawHealth = ({camp, items, agents, now, E, put, pr}) => {
     if (m >= t.diagnose)
       alerts.push(item.id+' · no progress for '+m+' min · '+(m >= t.escalate ? 'escalate or split' : 'diagnose'));
   }
+  const searches = items.filter(i => i.search).map(item => {
+    const s = item.search, [base, ...runs] = s.results;
+    const sign = s.direction === 'min' ? -1 : 1;
+    const best = runs.reduce((b,r) => sign*(r.score-b.score)>0 ? r : b, base);
+    const gain = sign*(best.score-base.score);
+    const total = runs.length && runs.every(r=>r.tokens>0)
+      ? runs.reduce((n,r)=>n+r.tokens,0) : 0;
+    const trials = Object.entries(s.attempts);
+    const rows = trials.map(([id,t]) => {
+      if (!t.ended && t.decision === 'reset') alerts.push(item.id+' / '+id+' · plateau · consider fresh start');
+      const scores = runs.filter(r=>r.attempt===id);
+      const latest = s.reviews.filter(r=>r.attempt===id).pop();
+      const label = [id, t.worker, t.branch, t.ended ? 'retired' : 'active',
+        t.fresh_from && 'fresh from '+t.fresh_from, t.target != null && 'target '+t.target,
+        t.decision && 'referee recommends '+t.decision].filter(Boolean).join(' · ');
+      return '<li>'+E(label)+(scores.length ? '<br>'+scores.map(r=>E(r.score)+' '+pr(r.evidence)).join(' → ') : '')+
+        (latest && t.decision ? '<br>'+E(latest.reason) : '')+'</li>';
+    });
+    return '<section class="search"><h4>'+E(item.id+' · '+s.metric)+'</h4><p>'+
+      E(base.score+' → '+best.score+' best · '+s.direction+' · '+(best.attempt || 'baseline')+' · '+best.commit.slice(0,8))+
+      ' '+pr(best.evidence)+'</p><p>'+trials.length+' attempts · '+trials.filter(([,t])=>t.fresh_from).length+
+      ' fresh starts · '+(total ? E(+(gain*1000/total).toPrecision(4))+' gain / 1k tokens' : 'token efficiency unavailable')+
+      '</p><ul>'+rows.join('')+'</ul></section>';
+  });
   const audit = camp.audit;
   const schedule = [['checkpoint_at','Checkpoint'],['target_at','Target'],['deadline_at','Hard deadline']]
     .filter(([k]) => camp[k]).map(([k,label]) => label+' · '+new Date(camp[k]).toLocaleString());
@@ -34,5 +58,6 @@ window.drawHealth = ({camp, items, agents, now, E, put, pr}) => {
     ' · '+reopened+' reopenings</p>'+
     (schedule.length ? '<p>'+E(schedule.join(' · '))+'</p>' : '')+
     (alerts.length ? '<ul class="alerts">'+alerts.map(a=>'<li>'+E(a)+'</li>').join('')+'</ul>'
-      : '<p class="meta">No heartbeat or progress alerts</p>'));
+      : '<p class="meta">No heartbeat or progress alerts</p>')+
+    (searches.length ? '<h3>Exploration</h3><div class="searches">'+searches.join('')+'</div>' : ''));
 };

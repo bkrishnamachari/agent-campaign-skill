@@ -24,6 +24,27 @@ def digest(obj):
     return hashlib.sha256(json.dumps(obj, sort_keys=True).encode()).hexdigest()
 
 
+def builders(item):
+    """Keep builder exclusions across reopenings, even without a new search."""
+    names = set()
+    for generation in [item, *item.get("history", [])]:
+        names.add(identity(generation.get("agent")))
+        for trial in generation.get("search", {}).get("attempts", {}).values():
+            names.add(identity(trial["worker"]))
+    return names - {""}
+
+
+def prior_participants(item):
+    names = builders(item)
+    for generation in [item, *item.get("history", [])]:
+        names.add(identity(generation.get("reviewer")))
+        names.update(map(identity, generation.get("participants", [])))
+        search = generation.get("search", {})
+        for record in search.get("results", []) + search.get("reviews", []):
+            names.add(identity(record["judge"]))
+    return names
+
+
 def verification_errors(data, key):
     i = data["items"][key]
     if not i.get("checks") or any(not c.get("done") or not link(c.get("evidence"))
@@ -46,6 +67,8 @@ def verification_errors(data, key):
         people.append(v.get("second_reviewer"))
         if not link(v.get("second_review")) or v.get("second_review") == v.get("review"):
             yield f"{key}: high risk requires a second review link"
+    if builders(i).intersection(map(identity, people[1:])):
+        yield f"{key}: competing builders cannot approve the item"
     ids = set(map(identity, people))
     if "" in ids or len(ids) != len(people):
         yield f"{key}: need distinct builder and independent reviewer(s)"
@@ -58,6 +81,7 @@ def audit_errors(data):
     participants = {k for k, a in data.get("agents", {}).items() if a.get("role") != "auditor"}
     participants.update(a.get("auditor") for a in data["campaign"].get("past_audits", []))
     for i in data["items"].values():
+        participants.update(prior_participants(i))
         participants.update([i.get("agent"), i.get("reviewer"),
                              i.get("verification", {}).get("second_reviewer")])
         for old in i.get("history", []):
@@ -162,9 +186,12 @@ def reopen(data, key, reason, stamp):
             continue
         history = i.setdefault("history", [])
         participants = [i.get("agent"), i.get("reviewer"), i.get("verification", {}).get("second_reviewer")]
+        if "search" in i:
+            for trial in i["search"]["attempts"].values():
+                trial.setdefault("ended", stamp)
         history.append({**{a: b for a, b in i.items() if a != "history"},
                         "until": stamp, "reason": reason, "participants": participants})
-        for field in ("verification", "verified_at", "baseline", "reviewer", "agent", "note", "started_at"):
+        for field in ("search", "verification", "verified_at", "baseline", "reviewer", "agent", "note", "started_at"):
             i.pop(field, None)
         i.update(status="blocked", ask=reason if k == key else f"Recheck after {key}: {reason}",
                  updated_at=stamp, prs=[], checks={n: {"text": c["text"], "done": False}
@@ -193,6 +220,9 @@ def watch(data, now):
     for k, i in data["items"].items():
         if i["status"] not in ACTIVE:
             continue
+        for name, trial in i.get("search", {}).get("attempts", {}).items():
+            if not trial.get("ended") and trial.get("decision") == "reset":
+                yield f"{k}/{name}: plateau, checkpoint and consider fresh start"
         times = [i.get("started_at", camp["started_at"])]
         for c in i["checks"].values():
             if c.get("at"):

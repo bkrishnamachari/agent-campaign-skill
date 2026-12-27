@@ -17,6 +17,10 @@ with sync_playwright() as p:
         page.goto((root / "index.html").as_uri())
         page.wait_for_selector("#pace svg", timeout=5000)
         assert page.locator("#pct").inner_text() == "46.8"
+        panel = page.locator(".search").inner_text()
+        assert "520 → 420 best" in panel and "10 gain / 1k tokens" in panel
+        assert "2 attempts" in panel and "1 fresh start" in panel and "target 400" in panel
+        assert "Repeated cache size sweeps" in panel
         assert "12 slots" in page.locator("#health").inner_text()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         page.locator("#t-done").click()
@@ -39,6 +43,7 @@ with sync_playwright() as p:
             page.goto((folder / "index.html").as_uri())
             page.wait_for_selector("#pace svg", timeout=5000)
         assert page.locator("#pct").inner_text() == "0.0"
+        assert page.locator(".search").count() == 0
         assert "1 reopen" in page.locator("#health").inner_text()
         assert "Reopened" in page.locator("#moves").inner_text()
         assert "V16.0" in page.locator("#pace path.ln").get_attribute("d")

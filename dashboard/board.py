@@ -25,6 +25,7 @@ Use --data PATH before the command to point at another data.json, and --at TIME 
 usage and verify when it happened earlier than now (UTC, like 2030-01-31T18:05:00Z).
 """
 import policy
+import explore
 import argparse, contextlib, json, os, sys, time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -88,6 +89,7 @@ def percent(items, partial=False):
 
 
 def problems(data):
+    yield from explore.issues(data)
     yield from policy.issues(data)
     items, repos = data.get("items", {}), data.get("repos", {})
     start = data.get("campaign", {}).get("started_at", "")
@@ -154,6 +156,7 @@ def main():
             command.add_argument(each)
         return command
 
+    explore.commands(add)
     s = add("init", "title")
     s.add_argument("--mode", choices=["full", "light", "monorepo"], default="full")
     s.add_argument("--cap", type=int)
@@ -280,6 +283,10 @@ def main():
                 policy.reopen(data, a.item, a.reason, stamp)
             elif item["status"] == "done":
                 sys.exit("Use reopen before editing a finished item")
+            elif a.do in explore.COMMANDS:
+                explore.apply(data, item, a, stamp)
+                if a.do == "handoff":
+                    return
             elif a.do == "set":
                 if (camp.get("mode") == "monorepo" and item["status"] in policy.ACTIVE
                         and item.get("agent") and a.agent is not None and a.agent != item["agent"]):

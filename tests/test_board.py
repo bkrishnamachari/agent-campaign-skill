@@ -235,3 +235,94 @@ class Board(unittest.TestCase):
                                        depends_on=[str(n-1)] if n else []) for n in range(2500)}
         self.write()
         self.assertIn("build 0", self.cmd("summary"))
+
+    def search(self, direction="min"):
+        self.cmd("set A --status in_progress --agent B --note private")
+        self.cmd("agent J --role coordinator")
+        self.proof = f"--judge J --commit {'a'*40} --evidence {URL}"
+        self.cmd(f"explore A --metric ms --direction {direction} --constraints safe "
+                 f"--harness {URL} --score 10 {self.proof}")
+        self.cmd("agent W --role builder --item A")
+        self.cmd("attempt A first --worker W --branch try1 --target 8")
+
+    def test_referee_and_private_handoff(self):
+        self.search()
+        for c, r in (("no", "yes"), ("yes", "no"), ("yes", "yes")):
+            self.cmd(f"referee A first --judge J --calibrated {c} --repeating {r} --reason private")
+            alerts = list(policy.watch(self.read(), self.read()["agents"]["W"]["updated_at"]))
+            self.assertEqual(any("plateau" in a for a in alerts), c == r == "yes")
+        self.cmd("agent W --stop", True)
+        self.cmd("retire A first")
+        self.cmd("attempt A same --worker W --branch try2 --fresh-from first", True)
+        self.cmd("agent W --stop")
+        self.cmd("agent N --role builder --item A")
+        self.cmd("attempt A new --worker N --branch try2 --fresh-from first")
+        before = self.read()
+        brief = self.cmd("handoff A new")
+        self.assertEqual(before, self.read())
+        self.assertNotIn("private", brief)
+        self.assertNotIn(URL, brief)
+        self.assertEqual(json.loads(brief)["checks"], ["works"])
+        self.cmd("checkpoint A first --score 1 " + self.proof, True)
+
+    def test_parallel_search(self):
+        self.search("max")
+        self.cmd("agent X --role builder --item A", True)
+        self.d = self.read()
+        self.d["campaign"]["cap"] = 3
+        self.write()
+        self.cmd("agent X --role builder --item A")
+        self.cmd("attempt A dup --worker X --branch try1", True)
+        self.cmd("attempt A next --worker X --branch try2")
+        self.cmd("referee A first --judge J --calibrated yes --repeating yes --reason sweep")
+        self.cmd("checkpoint A first --score 12 --tokens 300 " + self.proof.replace("a"*40, "b"*40))
+        self.cmd("checkpoint A next --score 11 " + self.proof)
+        self.cmd("checkpoint A next --score 12 " + self.proof)
+        self.cmd("retire A next")
+        self.cmd("attempt A last --worker X --branch try3")
+        self.assertEqual(json.loads(self.cmd("handoff A last"))["seed"], "b"*40)
+        item = self.read()["items"]["A"]
+        self.assertNotIn("decision", item["search"]["attempts"]["first"])
+        self.assertFalse(item["checks"]["x"]["done"])
+        self.cmd("set A --status in_review", True)
+        self.cmd("reopen A --reason changed")
+        item = self.read()["items"]["A"]
+        self.assertNotIn("search", item)
+        self.assertIn("ended", item["history"][0]["search"]["attempts"]["last"])
+
+    def test_evaluation_guards(self):
+        self.search()
+        for bad in ("--score nan", "--score inf", "--score 9 --tokens 0"):
+            self.cmd(f"checkpoint A first {bad} {self.proof}", True)
+        for old, new in (("https:", "http:"), ("a"*40, "bad"), ("J", "W")):
+            self.cmd("checkpoint A first --score 9 " + self.proof.replace(old, new), True)
+        self.cmd("set A --agent J", True)
+        self.cmd("referee A first --judge W --calibrated yes --repeating yes --reason sweep", True)
+        self.cmd("retire A first")
+        self.prepare()
+        self.cmd("set A --reviewer w")
+        self.cmd("verify A " + PROOF, True)
+        self.cmd("set A --reviewer R")
+        self.cmd("verify A " + PROOF)
+
+    def test_independence_survives_reopen(self):
+        self.search()
+        self.cmd("referee A first --judge J --calibrated yes --repeating yes --reason sweep")
+        self.cmd("retire A first")
+        self.cmd("agent W --stop")
+        self.cmd("agent B --role builder --item A")
+        self.cmd("attempt A second --worker B --branch try2 --fresh-from first", True)
+        self.cmd("agent B --stop")
+        self.cmd("reopen A --reason regression")
+        self.cmd("set A --status in_progress --agent New")
+        self.cmd("agent W --role reviewer")
+        for name in ["W", "B"]:
+            self.cmd(f"agent {name} --role reviewer")
+            self.cmd(f"explore A --metric ms --direction min --constraints safe --harness {URL} "
+                     f"--score 10 " + self.proof.replace("J", name), True)
+            self.cmd(f"agent {name} --stop")
+        self.prepare()
+        self.cmd("set A --reviewer W")
+        self.cmd("verify A " + PROOF, True)
+        self.cmd("set A --reviewer R")
+        self.cmd("verify A " + PROOF)
