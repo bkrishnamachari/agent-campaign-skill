@@ -8,6 +8,7 @@ data.json is the record. Every command changes it under a lock and rewrites data
   board.py set ITEM --status in_progress --agent builder --effort medium
   board.py step ITEM CHECK 0.25|0.5|0.75             started | built | tested and waiting
   board.py pass ITEM CHECK --evidence https://...    tick an acceptance check
+  board.py ci REPO --before old.json --after new.json --head SHA   compare CI runs offline
   board.py log REPO "What happened" --link https://...
   board.py agent NAME --repo REPO --role builder --item ITEM --doing "..." --model M --effort E
   board.py agent NAME --stop                         report every start, change of work and stop
@@ -161,6 +162,10 @@ def main():
     s.add_argument("--mode", choices=["full", "light", "monorepo"], default="full")
     s.add_argument("--cap", type=int)
     add("watch")
+    s = add("ci", "repo")
+    s.add_argument("--before", action="append", required=True, metavar="JSON")
+    s.add_argument("--after", action="append", required=True, metavar="JSON")
+    s.add_argument("--head", required=True, help="expected full candidate SHA")
     add("reopen", "item").add_argument("--reason", required=True)
     s = add("audit")
     s.add_argument("--auditor", required=True)
@@ -243,6 +248,15 @@ def main():
                              "runs": dict(v.split("=", 1) for v in a.green)}
         elif a.do == "now":
             pick("repos", a.repo).update(now=a.text, updated_at=stamp)
+        elif a.do == "ci":
+            import ci_report
+            pick("repos", a.repo)
+            try:
+                report = ci_report.compare(a.before, a.after, a.head)
+            except (OSError, ValueError, OverflowError) as e:
+                sys.exit(f"CI sample unavailable: {e}")
+            data["log"].append(dict(repo=a.repo, at=stamp, **report))
+            print(report["text"])
         elif a.do == "log":
             if a.repo:
                 pick("repos", a.repo)

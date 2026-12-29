@@ -46,6 +46,36 @@ class Board(unittest.TestCase):
         self.cmd(f"pass {key} x --evidence {URL}")
         self.cmd(f"set {key} --status merged_shared --agent B --reviewer R --pr {URL}")
 
+    def test_ci_samples(self):
+        def job(n, start, end):
+            return dict(databaseId=n, name=f"job {n}", status="completed", conclusion="success",
+                        startedAt=f"2026-01-01T00:00:{start:02}Z", completedAt=f"2026-01-01T00:00:{end:02}Z")
+        a, b = self.path.parent / "a", self.path.parent / "b"
+        c = self.path.parent / "c"
+        run = dict(url=URL, status="completed", conclusion="success", headSha="a"*40,
+                   jobs=[job(1, 0, 12), job(2, 3, 17)])
+        a.write_text(json.dumps(run))
+        b.write_text(json.dumps(dict(run, url=URL+"2", headSha="b"*40,
+                                     jobs=[job(3, 0, 10), dict(databaseId=5, status="completed",
+                                                                conclusion="skipped")])))
+        new = dict(run, url=URL+"3", headSha="b"*40, jobs=[job(4, 2, 11)], conclusion="failure")
+        c.write_text(json.dumps(new))
+        command = f"ci r --before {a} --after {b} --after {c} --head " + "b"*40
+        output = self.cmd(command)
+        self.assertIn("17s → 11s (-6s)", output)
+        self.assertIn("26s → 19s (-7s)", output)
+        sample = self.read()["log"][-1]["samples"][1]
+        self.assertEqual((sample["last"], sample["skipped"]), ("job 4", 1))
+        self.assertEqual(sample["runs"][1]["conclusion"], "failure")
+        self.assertEqual(self.read()["items"], self.d["items"])
+        self.cmd(command + f" --before {a}", True)
+        self.cmd(command.replace("b"*40, "c"*40), True)
+        for patch in (dict(jobs=[]), dict(jobs=[job(4, 11, 1)]), dict(jobs=[job(1, 0, 1)]*2),
+                      dict(headSha="c"*40), dict(status="queued"), dict(url="javascript:alert(1)"),
+                      dict(jobs=[dict(job(4, 0, 10), completedAt=None)])):
+            c.write_text(json.dumps(dict(new, **patch)))
+            self.cmd(command, True)
+
     def test_no_premature_completion(self):
         self.cmd("finish", True)
         self.cmd(f"pass A x --evidence {URL}")

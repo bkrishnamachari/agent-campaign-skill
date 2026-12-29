@@ -34,6 +34,9 @@ with sync_playwright() as p:
         item = dict(old, status="blocked", ask="Regression", verified_at=None, verification=None,
                     history=[dict(old, until="2026-03-03T01:19:00Z", reason="Regression")],
                     checks={"1": {"text": "test", "done": False}})
+        sample = dict(sha="b"*40, timed=2, skipped=1, last="<img src=x>"+"x"*120,
+                      runs=[dict(url="https://github.com/a/b/actions/runs/2", conclusion="failure")])
+        d["log"] = [dict(repo=old["repo"], at=old["verified_at"], text="CI elapsed", samples=[sample, sample])]
         d["items"] = {"RB2": item}
         d["campaign"]["past_audits"] = [{"at": old["verified_at"], "until": item["history"][0]["until"]}]
         with tempfile.TemporaryDirectory() as tmp:
@@ -42,6 +45,11 @@ with sync_playwright() as p:
             (folder / "data.js").write_text("window.CAMPAIGN_DATA="+json.dumps(d))
             page.goto((folder / "index.html").as_uri())
             page.wait_for_selector("#pace svg", timeout=5000)
+        assert "After bbbbbbbbbbbb" in page.locator("#log").inner_text()
+        assert "failure" in page.locator("#log").inner_text()
+        assert page.locator("#log img").count() == 0
+        assert page.locator("#log a").count() == 2
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         assert page.locator("#pct").inner_text() == "0.0"
         assert page.locator(".search").count() == 0
         assert "1 reopen" in page.locator("#health").inner_text()

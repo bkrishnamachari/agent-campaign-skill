@@ -96,6 +96,13 @@ const names=()=>Object.keys(repos).sort((a,b)=>(repos[a].order??99)-(repos[b].or
 const pace=window.makePace?.({$,E,L,ACT,f1,put,checks,names,now,mins,data:()=>({camp,items,repos,logs})});
 const burn=window.makeBurn?.({$,E,put,ago:t=>ago(t),now,mins,start:()=>pace.start(),data:()=>({repos,usage,agents})});
 const who=i=>i.agent?E(i.agent)+(i.effort?', '+E(i.effort)+' effort':''):'';
+function ciSamples(samples){
+ if(!Array.isArray(samples))return '';
+ return samples.map((s,i)=>
+   `<p class="meta" style="overflow-wrap:anywhere">${i?'After':'Before'} <code title="${E(s.sha)}">${E(String(s.sha).slice(0,12))}</code>
+   · ${E(s.timed)} timed · ${E(s.skipped)} skipped · last ${E(s.last)}
+   · ${s.runs.map(r=>pr(r.url)+' '+E(r.conclusion)).join(' · ')}</p>`).join('');
+}
 function draw(){
  window.drawHealth({camp,items,agents,now:now(),E,put,pr});
  $('title').textContent=document.title=camp.title||'Campaign board';
@@ -121,7 +128,7 @@ function draw(){
    `<button data-stream="${E(key)}" aria-pressed="${stream===key}">${E(key||'All workstreams')} · ${f1(pc(group))}% · ${group.filter(i=>i.status==='done').length}/${group.length}</button>`).join(''));
  const ok=i=>(!stream||i.workstream===stream)&&(tab==='all'||tab==='now'&&ACT.includes(i.status)||tab==='left'&&i.status!=='done'||tab==='done'&&i.status==='done');
  put('all',rs.map(r=>{const l=items.filter(i=>i.repo===r&&ok(i));return l.length?`<div class="repo" id="repo-${E(r)}"><h3><span>${E(repos[r].label||r)}</span><span>${f1(pc(items.filter(i=>i.repo===r)))}%</span></h3>${l.map(i=>`<details data-i="${E(i.id)}"${open.has(i.id)?' open':''}><summary><span class="id">${E(i.id)}</span><span>${E(i.title)}${i.workstream?` <small class="meta">· ${E(i.workstream)}</small>`:""}</span><span class="s ${i.status==='done'?'fin':ACT.includes(i.status)||i.status==='needs_user'?'hot':''}">${E(L[i.status]||i.status)}${i.status!=='done'&&prog(i)?' '+Math.round(100*prog(i))+'%':''}</span></summary><div class="body"><ul class="checks">${checks(i).map(c=>`<li class="${c.done?'y':''}">${E(c.text)}${c.evidence?' '+(pr(c.evidence)||E(c.evidence)):''}${!c.done&&c.steps?` <span class="meta">(${{0.25:'started',0.5:'built',0.75:'tested, waiting for review or merge'}[Math.max(0,...Object.values(c.steps).map(s=>+s.to||0))]||'started'})</span>`:''}</li>`).join('')}</ul>${i.note?`<p>${E(i.note)}</p>`:''}<p class="meta">${[i.paths?.length&&'Write paths '+E(i.paths.join(', ')),who(i)&&'Agent: '+who(i),i.reviewer&&'Reviewer '+E(i.reviewer),i.risk==='high'&&'High risk · two reviews required',i.verification&&['review','second_review','merge','tests'].filter(k=>i.verification[k]).map(k=>k.replace('_',' ')+' '+pr(i.verification[k])).join(' · '),i.verification&&E(i.verification.commit.slice(0,12)),...(i.history||[]).map(h=>'Reopened '+E(new Date(h.until).toLocaleString())+' · '+E(h.reason)),i.verified_at&&'Checked against pull request and tests',(i.depends_on||[]).length&&'After '+E(i.depends_on.join(', '))].filter(Boolean).join('. ')} ${(i.prs||[]).map(pr).join(' ')}</p></div></details>`).join('')}</div>`:''}).join('')||'<p>No items here right now.</p>');
- put('log',logs.slice(0,30).map(x=>`<li><b>${E(repos[x.repo]?.label||x.repo||'Campaign')}</b> <span class="meta">${E(ago(x.at))}</span><p>${E(x.text)} ${x.link?pr(x.link):''}</p></li>`).join('')||'<li>Updates appear here once agents start.</li>');
+ put('log',logs.slice(0,30).map(x=>`<li><b>${E(repos[x.repo]?.label||x.repo||'Campaign')}</b> <span class="meta">${E(ago(x.at))}</span><p>${E(x.text)} ${x.link?pr(x.link):''}</p>${ciSamples(x.samples)}</li>`).join('')||'<li>Updates appear here once agents start.</li>');
  pace?.();burn?.();burn?.agents();
 }
 document.addEventListener('toggle',e=>{const i=e.target.dataset?.i;if(i)open[e.target.open?'add':'delete'](i)},true);
