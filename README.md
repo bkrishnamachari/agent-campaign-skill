@@ -43,6 +43,10 @@ The coordinator or host runs evaluations, isolates workspaces and starts workers
 
 The CLI validates records offline. The coordinator must inspect the linked evidence and identities. Scheduling, alert delivery and agent restarts require a host that supports them. Without that support, monitoring runs only while the agent is active.
 
+## Measure CI
+
+[Compare saved runs](REFERENCE.md#compare-ci-runs) with `board.py ci`. The dashboard shows elapsed and machine seconds before and after a change, links each sample to its revision and runs, and identifies the last job to finish. One observer collects results for all agents. The board reads them offline.
+
 ## Dashboard
 
 The board shows weighted progress, work in progress, usage, stalled items, occupied slots, audit status, dependencies and evidence. Open the sample locally in light or dark mode. The latest successful [CI runs](https://github.com/bkrishnamachari/agent-campaign-skill/actions/workflows/ci.yml) include desktop and mobile screenshots in the **dashboard-previews** artifact.

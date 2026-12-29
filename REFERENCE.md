@@ -12,9 +12,27 @@
 | `dashboard/data.js` | The same data in a form the page can read from a folder. Written by `board.py` |
 | `dashboard/health.js` | Live capacity, alerts, timing and audit status |
 | `dashboard/policy.py` | Evidence checks, recovery, allocation and watchdog |
+| `dashboard/ci_report.py` | Offline comparison of CI run exports |
 | `dashboard/board.py` | Commands that update the board. Python 3.9 or newer, nothing to install |
 
 Open `dashboard/index.html` in a browser. It reads the data again every 30 seconds, so an open page follows along.
+
+## Compare CI runs
+
+Choose comparable hosted runs with the same required work, runner class and cache conditions. Have a single observer save each run once, outside any public repository. With GitHub CLI, run these commands from the private board directory, replacing the repository, board key, IDs and final head SHA.
+
+```sh
+repo=OWNER/REPO
+fields=headSha,url,status,conclusion,jobs
+gh run view 123 -R "$repo" --json "$fields" > before.json
+gh run view 456 -R "$repo" --json "$fields" > after.json
+head=$(gh pr view 7 -R "$repo" --json headRefOid --jq .headRefOid)
+python3 board.py ci myrepo --before before.json --after after.json --head "$head"
+```
+
+Other hosts can export the same JSON. Supply one completed run per file, with a full hexadecimal head SHA, HTTPS run URL, status and conclusion. Each job needs a unique numeric `databaseId`, name, status, conclusion and ISO timestamps `startedAt` and `completedAt` with a zone. Only skipped jobs may omit times. Repeat either file flag for more workflows at the same revision. Include each run once. Check pagination, reruns, skipped jobs and workload coverage at the source. The importer cannot detect omitted runs or jobs, authenticate exports or infer required checks.
+
+The dashboard records the comparison in Latest updates. Elapsed seconds span first job start to last completion, including gaps. Machine seconds sum job durations with overlap counted separately. These exclude queueing before the first start, review delay and billing rounding. The last job is not necessarily a merge gate. Failed runs remain visible. A missing timestamp, stale candidate, mixed revision or duplicate run URL aborts the import without changing the board. Missing data is unknown. Collect complete evidence before retrying. Changes to the PR head require new evidence. Entries are historical observations and never certify a merge.
 
 ## Start your own board
 

@@ -156,6 +156,8 @@ Keep the fixed harness outside worker control. Independently rerun correctness a
 
 Review, integration, CI and audit rules still apply. Never use campaign percent as the optimization metric.
 
+For CI measurements, assign one observer to each head revision. Share completed run exports across agents. Prefer completion events. If polling is necessary, back off and stop on completion or supersession. Compare matching workloads using [board.py ci](REFERENCE.md#compare-ci-runs). Report elapsed and machine seconds separately, preserve failures, and verify that the after sample matches the current head. Missing evidence stays unknown. A timing report never satisfies a review or CI gate.
+
 ## 6. Usage, and stopping well
 
 Agents in parallel use up limits quickly, so plan for the stop.
