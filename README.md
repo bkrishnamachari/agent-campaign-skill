@@ -10,8 +10,7 @@ Use the same task inventory on a laptop, server, CI runner or hosted assistant. 
 
 ## Campaign controller
 
-Use the [controller guide](CONTROLLER.md) for structured work orders, crash recovery, validated positive and negative results, cross-repository transfer and automatically composed stages. The standard-library Python controller works alongside the dashboard. Scheduling agent sessions still requires a host. Inspired by [Noodle](https://github.com/poteto/noodle).
-
+Use the [controller guide](CONTROLLER.md) for structured work orders, crash recovery, validated positive and negative results, cross-repository transfer and automatically composed stages. The standard-library Python controller works alongside the dashboard. Scheduling agent sessions still requires a host.
 
 ## Start a campaign
 
@@ -79,3 +78,11 @@ python3 tests/browser.py
 ```
 
 [MIT license](LICENSE)
+
+## Acknowledgments
+
+We adapted three ideas from [poteto’s Noodle](https://github.com/poteto/noodle) for the [Agent Campaign controller](CONTROLLER.md).
+
+- **[Scheduling from a snapshot](https://github.com/poteto/noodle/blob/main/docs/concepts/scheduling.md).** Noodle gives its scheduler a snapshot of project state and validates the staged work orders it proposes. Agent Campaign checks assignments against dependencies, file ownership and available capacity before a host starts a worker.
+- **[Reflection and shared memory](https://github.com/poteto/noodle/blob/main/docs/concepts/brain.md).** Noodle’s optional memory system captures lessons after a session. Agent Campaign records what worked and what failed, along with assumptions and evidence. An independent reviewer validates each finding before the controller suggests it to teams working on related tasks across repositories.
+- **[Skills that declare when to run](https://github.com/poteto/noodle/blob/main/docs/concepts/skills.md).** Noodle’s `schedule` field lets a skill describe when it applies. Agent Campaign uses structured rules to match trusted skills to task types and tags and insert them at specific stages. Required reviews, CI checks and the final audit still apply.
