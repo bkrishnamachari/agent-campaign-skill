@@ -1,5 +1,7 @@
 # Dashboard reference
 
+See [the v1.6 controller guide](CONTROLLER.md) for orders, recovery, learning and skill scheduling.
+
 ## Files
 
 | File | What it does |

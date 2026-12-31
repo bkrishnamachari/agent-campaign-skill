@@ -3,7 +3,7 @@ name: agent-campaign
 description: Coordinate parallel AI agents in one large monorepo or across multiple repositories, with independent reviews, a shared non-main branch, saved state that survives interruptions, and a live dashboard of percent done, usage and who is doing what. Use when the user asks to orchestrate agents, run a campaign or close out a backlog.
 ---
 
-# Agent campaign v1.3
+# Agent campaign v1.6
 
 Take a long list of work, in a complex monorepo or across several repos, and close it out with parallel agents. The user stays almost entirely hands off, yet can see at any moment what is done, who is doing what, how fast usage is going, what is left and what needs them.
 
@@ -27,7 +27,7 @@ It works with any capable model and any agent tool. Use what you have:
 | Usage readings | Ask the user for the figure shown in their app, or leave the usage chart empty. Never invent one |
 | A choice of model or effort | Leave the fields empty and scale with the number of agents instead |
 
-The dashboard template, reference and pictures are at https://github.com/bkrishnamachari/agent-campaign-skill. This is v1.3. Section 7 is enough to rebuild the board if you can't reach it.
+The dashboard template, reference and pictures are at https://github.com/bkrishnamachari/agent-campaign-skill. This is v1.6. Section 7 is enough to rebuild the board if you can't reach it.
 
 ## 1. Survey first, change nothing
 
@@ -114,6 +114,14 @@ Give each agent a brief that stands alone: its items, the user's own words, the 
 - Tell the user about anything an agent did that it should have asked about, and what was done about it.
 
 ## 5. Run it
+
+### Structured execution through v1.6
+
+Read [CONTROLLER.md](CONTROLLER.md) before dispatch. With Python available use the bundled dashboard/campaign.py from the private board directory for new assignments. Inspect snapshot, use schedule with available qualified workers or propose explicit assignments, then apply. Launch only accepted stages, once per token. Reconcile host sessions, jobs, branches and CI after interruption. Never treat a missing observation as a stopped worker. Keep existing search attempts under board.py and count their slots. Avoid duplicate ownership across the two workflows.
+
+Tag related items across repositories. Register authorized scheduled skills in a trusted directory and supply it consistently. For complex and high-risk items obtain an independent challenge of the plan before implementation. Include reflection after review. Record new positive and negative results with assumptions and evidence, obtain independent validation, route matching findings to other leads and record transfer outcomes. Protect blind evaluations and keep private data within its authorized scope.
+
+At every stage change or material event, refresh eligibility and act on new review, recovery or transfer work. Use the controller's fail and resume commands for fenced failures. Keep the watchdog and periodic coordinator pass. Stage completion never replaces acceptance checks, independent approvals, integration or the final audit. Without Python follow these stages manually and disclose which checks are manual.
 
 **Run the watchdog outside the coordinator.** Schedule `python3 board.py watch` every five minutes against the shared record. Route output and nonzero exits to an authorized alert channel or supervisor. A page refresh cannot wake a stopped agent. If independent scheduling or notification is unavailable, disclose that gap and check at step boundaries while active.
 

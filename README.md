@@ -1,8 +1,13 @@
-# Agent campaign v1.3
+# Agent campaign v1.6
 
 [![Campaign checks](https://github.com/bkrishnamachari/agent-campaign-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/bkrishnamachari/agent-campaign-skill/actions/workflows/ci.yml)
 
 Give an agent a backlog across one or several repositories. The [skill](SKILL.md) explains how to divide the work, obtain independent reviews, recover from interruptions and show which claims have evidence. The [dashboard](dashboard/) works from a folder and needs no server.
+
+## Campaign controller
+
+Use the [controller guide](CONTROLLER.md) for structured work orders, crash recovery, validated positive and negative results, cross-repository transfer and automatically composed stages. The standard-library Python controller works alongside the dashboard. Scheduling agent sessions still requires a host. Inspired by [Noodle](https://github.com/poteto/noodle).
+
 
 ## Start a campaign
 

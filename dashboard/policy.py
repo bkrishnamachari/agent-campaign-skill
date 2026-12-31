@@ -163,6 +163,29 @@ def issues(data):
             yield from verification_errors(data, key)
         elif i.get("verified_at") or i.get("verification") or i.get("baseline"):
             yield f"{key}: stale verification or unfinished baseline"
+    for key, run in data.get("control", {}).get("runs", {}).items():
+        i = data["items"][key]
+        job = run.get("active")
+        if job:
+            a = data["agents"].get(job["worker"], {})
+            if (a.get("stopped_at") or a.get("item") != key or a.get("role") != job["stage"]
+                    or i["status"] not in ACTIVE[:2]):
+                yield f"{key}: release the active stage through campaign.py first"
+        passed = {p["stage"]: p for p in run["passed"]}
+        if i["status"] in ("merged_shared", "done"):
+            if list(passed) != run["pipeline"]:
+                yield f"{key}: incomplete workflow"
+            elif (i.get("agent") != passed["implement"]["worker"]
+                  or i.get("reviewer") != passed["review"]["worker"]):
+                yield f"{key}: wrong workflow identities"
+            elif i["status"] == "done":
+                v = i.get("verification", {})
+                if (v.get("review") != passed["review"]["evidence"] or
+                        (i.get("risk") == "high" and
+                         ("second-review" not in passed or
+                          v.get("second_reviewer") != passed["second-review"]["worker"] or
+                          v.get("second_review") != passed["second-review"]["evidence"]))):
+                    yield f"{key}: verification differs from approved stages"
     if "audit" in camp:
         yield from audit_errors(data)
 
@@ -184,6 +207,11 @@ def reopen(data, key, reason, stamp):
         if k != key and i["status"] == "todo" and not any(
                 c.get("done") or c.get("steps") for c in i["checks"].values()):
             continue
+        run = data.get("control", {}).get("runs", {}).pop(k, None)
+        if run and run.get("active"):
+            raise SystemExit(f"{k}: release active stage before reopening")
+        if run:
+            data["control"].setdefault("archive", []).append(dict(item=k, run=run))
         history = i.setdefault("history", [])
         participants = [i.get("agent"), i.get("reviewer"), i.get("verification", {}).get("second_reviewer")]
         if "search" in i:
