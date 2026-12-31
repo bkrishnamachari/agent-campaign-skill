@@ -1,6 +1,8 @@
 # Dashboard reference
 
-See [the v1.6 controller guide](CONTROLLER.md) for orders, recovery, learning and skill scheduling.
+See [the controller guide](CONTROLLER.md) for orders, recovery, learning and skill scheduling.
+
+See [execution hosts](HOSTS.md) for capability discovery, worker adapters and portable checkpoints.
 
 ## Files
 

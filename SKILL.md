@@ -3,7 +3,7 @@ name: agent-campaign
 description: Coordinate parallel AI agents in one large monorepo or across multiple repositories, with independent reviews, a shared non-main branch, saved state that survives interruptions, and a live dashboard of percent done, usage and who is doing what. Use when the user asks to orchestrate agents, run a campaign or close out a backlog.
 ---
 
-# Agent campaign v1.6
+# Agent campaign v1.7
 
 Take a long list of work, in a complex monorepo or across several repos, and close it out with parallel agents. The user stays almost entirely hands off, yet can see at any moment what is done, who is doing what, how fast usage is going, what is left and what needs them.
 
@@ -27,7 +27,15 @@ It works with any capable model and any agent tool. Use what you have:
 | Usage readings | Ask the user for the figure shown in their app, or leave the usage chart empty. Never invent one |
 | A choice of model or effort | Leave the fields empty and scale with the number of agents instead |
 
-The dashboard template, reference and pictures are at https://github.com/bkrishnamachari/agent-campaign-skill. This is v1.6. Section 7 is enough to rebuild the board if you can't reach it.
+The dashboard template, reference and pictures are at https://github.com/bkrishnamachari/agent-campaign-skill. This is v1.7. Section 7 is enough to rebuild the board if you can't reach it.
+
+## Host discovery
+
+Read [HOSTS.md](HOSTS.md). Keep the campaign definition independent of providers, models, storage and execution hosts. Inspect native tools, scheduling, access and persistence. When Python is available run `runtime.py discover` and inspect any user-authorized host profile. Report actual capabilities and gaps. Respect explicit choices. Never select a vendor because its binary happens to be installed. Do not run a profile from an untrusted checkout.
+
+For each qualified worker use a native handoff, command or session driver. Resolve capabilities and required stages from the inventory. Use the host's authorized tools to complete native handoffs, inspect the returned session and record observations. No profile is required for the legacy controller or manual work. If an adapter is missing, keep independent eligible work moving and explain the effect on the remaining tasks.
+
+Choose private storage appropriate to the available host. On a new invocation restore and reconcile before issuing work. Bind each launch to one accepted attempt token. Save claims before external effects. When delivery is uncertain inspect live sessions and checkpoint revisions before retrying. Keep credentials and full worker outputs outside the board. Use an authorized scheduler when available and describe its actual cadence. Never imply that a stopped session wakes itself.
 
 ## 1. Survey first, change nothing
 
@@ -115,9 +123,9 @@ Give each agent a brief that stands alone: its items, the user's own words, the 
 
 ## 5. Run it
 
-### Structured execution through v1.6
+### Structured execution through v1.7
 
-Read [CONTROLLER.md](CONTROLLER.md) before dispatch. With Python available use the bundled dashboard/campaign.py from the private board directory for new assignments. Inspect snapshot, use schedule with available qualified workers or propose explicit assignments, then apply. Launch only accepted stages, once per token. Reconcile host sessions, jobs, branches and CI after interruption. Never treat a missing observation as a stopped worker. Keep existing search attempts under board.py and count their slots. Avoid duplicate ownership across the two workflows.
+Read [CONTROLLER.md](CONTROLLER.md) before dispatch. With Python available use the bundled dashboard/campaign.py from the private board directory for new assignments. Inspect the snapshot. With a host profile use runtime.py plan and apply, then launch each new assignment through its bound route. Otherwise use campaign.py schedule or propose and apply. Launch only accepted stages, once per token. Reconcile host sessions, jobs, branches and CI after interruption. Never treat a missing observation as a stopped worker. Keep existing search attempts under board.py and count their slots. Avoid duplicate ownership across the two workflows.
 
 Tag related items across repositories. Register authorized scheduled skills in a trusted directory and supply it consistently. For complex and high-risk items obtain an independent challenge of the plan before implementation. Include reflection after review. Record new positive and negative results with assumptions and evidence, obtain independent validation, route matching findings to other leads and record transfer outcomes. Protect blind evaluations and keep private data within its authorized scope.
 
@@ -192,7 +200,7 @@ One private page that redraws when its data changes. Copy the `dashboard/` folde
 - `repos/<id>`: label, order, now (one line), updated_at.
 - `items/<id>`: repo, title, workstream and paths in monorepo mode, size, weight (small 1, medium 3, large 8), status (todo, in_progress, in_review, merged_shared, needs_user, blocked, done), agent, effort, reviewer, prs, ask, note, depends_on, checks, verified_at, updated_at, risk, verification, history and started_at.
 - Each check: text, done, evidence (a link), `at` (when it passed), and `steps`, a list of `{at, to}` where `to` is 0.25 started, 0.5 built, 0.75 tested and waiting for review or merge.
-- `agents/<id>`: repo, role (coordinator, lead, builder, reviewer, auditor), item, doing, model, effort, started_at, updated_at, stopped_at.
+- `agents/<id>`: repo, role (coordinator, lead, builder, reviewer, auditor), item, doing, host, provider, model, effort, started_at, updated_at, stopped_at.
 - `usage/<meter>`: label, unit (`%` of a limit, or `tokens`), resets_at, readings `[{at, value}]`. Use tokens only where a tool really reports them.
 - `log`: at, repo, text, link. One line for each real step.
 

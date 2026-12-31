@@ -2,6 +2,8 @@
 
 Run these commands from the [private board directory](REFERENCE.md#start-your-own-board) with Python 3.9+. Copy all dashboard Python files together. Existing boards need no conversion. Finish or reconcile old assignments before bringing their items into the controller. Begin with a fresh backup. Keep board files, observations, lesson details and exports private. Use one board per directory.
 
+See [execution hosts](HOSTS.md) for the optional v1.7 adapter and checkpoint layer.
+
 ## 1.4 · Scheduling and recovery
 
 The coordinator chooses strategy. A host starts agents with approved capabilities and collects evidence. The controller reserves slots and validates assignments under the same lock as the board. It never launches processes for skills, kills workers, merges code or grants permissions. When the host lacks a scheduler, run at task boundaries and disclose the gap.

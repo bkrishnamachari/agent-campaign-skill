@@ -1,0 +1,21 @@
+{
+  "host": "example-host",
+  "workers": {
+    "implementer": {
+      "adapter": "native",
+      "stages": ["plan", "implement", "test", "reflect"]
+    },
+    "examiner": {
+      "adapter": "native",
+      "stages": ["challenge"]
+    },
+    "reviewer": {
+      "adapter": "native",
+      "stages": ["review"]
+    },
+    "other-reviewer": {
+      "adapter": "native",
+      "stages": ["second-review"]
+    }
+  }
+}

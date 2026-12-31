@@ -71,7 +71,7 @@ def snapshot(data, skills):
                 transfers=workflows.matches(data), recent=ctl["events"][-20:])
 
 
-def schedule(data, skills, workers):
+def schedule(data, skills, workers, accepts=None):
     """Greedy dry run. Review first, then user priority, then inventory order."""
     view = snapshot(data, skills)
     trial = deepcopy(data)
@@ -84,6 +84,8 @@ def schedule(data, skills, workers):
             break
         for worker in workers:
             order = dict(item=key, worker=worker, stage=view["eligible"][key]["stage"])
+            if accepts and not accepts(trial, order):
+                continue
             candidate = deepcopy(trial)
             try:
                 dispatch(candidate, dict(revision=policy.digest([trial, skills]), orders=[order]), skills)
@@ -146,6 +148,13 @@ def finish(data, key, token, evidence, fail):
     run = data["control"]["runs"][key]
     job = run.get("active")
     require(job and job["token"] == token, "obsolete attempt")
+    receipt = data["control"].get("receipts", {}).get(token)
+    if not fail and token in data["control"].get("bindings", {}):
+        require(receipt, "missing launch receipt")
+    if receipt:
+        require(not receipt.get("pending"), "resolve pending host action first")
+        allowed = ("completed", "failed", "stopped") if fail else ("completed",)
+        require(receipt["state"] in allowed, "fence or collect the session first")
     require(policy.link(evidence), "need https evidence")
     a = data["agents"][job["worker"]]
     require(a["item"] == key, "changed ownership")
@@ -172,7 +181,8 @@ def reconcile(data, observations):
         obs = observations.get(job["token"], {})
         status = obs.get("session", "unknown")
         action = {"live": "adopt", "stopped": "inspect before retry",
-                  "completed": "collect missing evidence"}.get(status, "check host")
+                  "completed": "collect missing evidence", "paused": "confirm before resume",
+                  "failed": "inspect failure and fence before retry"}.get(status, "check host")
         if obs.get("jobs"):
             action = "wait for jobs"
         if obs.get("repo"):
@@ -238,7 +248,9 @@ def main():
                       for k, w in (f.split("=", 1) for f in fields)]
             board.replace(proposal, json.dumps(dict(revision=view["revision"], orders=orders)))
         elif cmd == "apply":
-            dispatch(data, json.loads(proposal.read_text()), skills)
+            batch = json.loads(proposal.read_text())
+            require("profile" not in batch, "apply this proposal with runtime.py")
+            dispatch(data, batch, skills)
         elif cmd in ("pass", "fail"):
             finish(data, *fields, fail=cmd == "fail")
         elif cmd == "resume":

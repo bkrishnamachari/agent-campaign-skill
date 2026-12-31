@@ -1,8 +1,12 @@
-# Agent campaign v1.6
+# Agent campaign v1.7
 
 [![Campaign checks](https://github.com/bkrishnamachari/agent-campaign-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/bkrishnamachari/agent-campaign-skill/actions/workflows/ci.yml)
 
 Give an agent a backlog across one or several repositories. The [skill](SKILL.md) explains how to divide the work, obtain independent reviews, recover from interruptions and show which claims have evidence. The [dashboard](dashboard/) works from a folder and needs no server.
+
+## Run on your host
+
+Use the same task inventory on a laptop, server, CI runner or hosted assistant. Choose workers by capability and stage, mix models and providers, and move the board through a private directory, Git or an HTTPS object. Run `python3 dashboard/runtime.py discover` to check local tools without starting a worker. See [host profiles and recovery](HOSTS.md) and the [example profile](examples/host.json).
 
 ## Campaign controller
 
