@@ -12,6 +12,7 @@ data.json is the record. Every command changes it under a lock and rewrites data
   board.py log REPO "What happened" --link https://...
   board.py agent NAME --repo REPO --role builder --item ITEM --doing "..." --model M --effort E
   board.py agent NAME --stop                         report every start, change of work and stop
+  board.py beam ITEM RUN auto beam verified 12.5 --search
   board.py usage METER 42 --label "5-hour limit" --unit % --resets-at TIME   only real readings
   board.py verify ITEM --help                               coordinator only: second check done, item finished
   board.py summary                                   percent done and what needs the user, as text
@@ -25,6 +26,8 @@ data.json is the record. Every command changes it under a lock and rewrites data
 Use --data PATH before the command to point at another data.json, and --at TIME on step, pass, log,
 usage and verify when it happened earlier than now (UTC, like 2030-01-31T18:05:00Z).
 """
+import math
+import re
 import policy
 import explore
 import argparse, contextlib, json, os, sys, time
@@ -89,7 +92,33 @@ def percent(items, partial=False):
     return 100 * sum(i.get("weight", 0) * progress(i, partial) for i in items) / total if total else 0.0
 
 
+BEAM_PATHS = {"auto": ("direct", "beam", "fallback"), "off": ("direct",),
+              "required": ("beam", "blocked")}
+
+
+def valid_run(run, row, items):
+    if not isinstance(row, dict) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,95}", run):
+        return False
+    mode, path, result = (row.get(k) for k in ("mode", "path", "result"))
+    seconds, used, search = (row.get(k) for k in ("seconds", "used", "search"))
+    reason = row.get("reason", "")
+    return (isinstance(row.get("item"), str) and row["item"] in items
+            and isinstance(mode, str) and path in BEAM_PATHS.get(mode, ())
+            and result in (("blocked",) if path == "blocked" else ("verified", "failed"))
+            and type(seconds) in (int, float) and 0 <= seconds < math.inf
+            and isinstance(reason, str) and (path not in ("fallback", "blocked") or reason.strip())
+            and type(used) is bool and type(search) is bool and (not search or used)
+            and (path != "beam" or used) and (path != "direct" or not used))
+
+
 def problems(data):
+    runs = data.get("campaign", {}).get("beam_runs", {})
+    if not isinstance(runs, dict):
+        yield "campaign.beam_runs must be an object"
+    else:
+        for run, row in runs.items():
+            if not valid_run(run, row, data.get("items", {})):
+                yield f"Invalid Beam record {run}. Check mode, path, outcome, time and reason."
     yield from explore.issues(data)
     yield from policy.issues(data)
     items, repos = data.get("items", {}), data.get("repos", {})
@@ -191,6 +220,14 @@ def main():
     for flag in ("repo", "item", "doing", "model", "effort"):
         s.add_argument("--" + flag)
     s.add_argument("--stop", action="store_true")
+    s = add("beam", "item", "run")
+    s.add_argument("mode", type=str.lower, choices=("auto", "off", "required"))
+    s.add_argument("path", choices=("beam", "direct", "fallback", "blocked"))
+    s.add_argument("result", choices=("verified", "failed", "blocked"))
+    s.add_argument("seconds", type=float)
+    s.add_argument("--reason", default="")
+    s.add_argument("--used", action="store_true")
+    s.add_argument("--search", action="store_true")
     s = add("usage", "meter")
     s.add_argument("value", type=float)
     for flag in ("label", "unit", "resets-at", "at"):
@@ -236,7 +273,7 @@ def main():
         stamp = utc(getattr(a, "at", None))
         if stamp > utc():
             sys.exit("Cannot record future events")
-        if a.do not in ("build", "finish"):
+        if a.do not in ("build", "finish", "beam"):
             camp.pop("as_of", None)
         if a.do == "audit":
             if camp.get("audit"):
@@ -274,6 +311,17 @@ def main():
             who.pop("stopped_at", None)
             if a.stop:
                 who["stopped_at"] = stamp
+        elif a.do == "beam":
+            pick("items", a.item)
+            runs = camp.setdefault("beam_runs", {})
+            row = dict(item=a.item, mode=a.mode, path=a.path, result=a.result,
+                       seconds=a.seconds, reason=a.reason.strip(),
+                       used=a.used or a.path == "beam", search=a.search)
+            if a.run in runs:
+                if runs[a.run] == row:
+                    return
+                sys.exit("Conflicting Beam run ID. Nothing changed.")
+            runs[a.run] = row
         elif a.do == "usage":
             meter = data.setdefault("usage", {}).setdefault(a.meter, {"label": a.meter, "unit": "%", "readings": []})
             meter.update({k: v for k in ("label", "unit") if (v := getattr(a, k)) is not None})

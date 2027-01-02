@@ -23,10 +23,11 @@ with sync_playwright() as p:
         assert "Repeated cache size sweeps" in panel
         assert "12 slots" in page.locator("#health").inner_text()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.locator("#beamBox").is_hidden()
         page.locator("#t-done").click()
-        assert page.locator("details").count() == 4
+        assert page.locator("#all details").count() == 4
         page.locator("#t-all").click()
-        assert page.locator("details").count() == 16
+        assert page.locator("#all details").count() == 16
         if os.getenv("PREVIEW"):
             page.screenshot(path=f"/tmp/{theme}.png", full_page=True)
         d = json.loads((root / "data.json").read_text())
@@ -38,6 +39,11 @@ with sync_playwright() as p:
                       runs=[dict(url="https://github.com/a/b/actions/runs/2", conclusion="failure")])
         d["log"] = [dict(repo=old["repo"], at=old["verified_at"], text="CI elapsed", samples=[sample, sample])]
         d["items"] = {"RB2": item}
+        d["campaign"]["beam_runs"] = {
+            "a": dict(item="RB2", mode="auto", path="beam", result="verified", seconds=10, used=True),
+            "b": dict(item="RB2", mode="auto", path="fallback", result="failed", seconds=20),
+            "c": dict(item="RB2", mode="required", path="blocked", result="blocked", seconds=2),
+        }
         d["campaign"]["past_audits"] = [{"at": old["verified_at"], "until": item["history"][0]["until"]}]
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp) / "board"
@@ -45,6 +51,12 @@ with sync_playwright() as p:
             (folder / "data.js").write_text("window.CAMPAIGN_DATA="+json.dumps(d))
             page.goto((folder / "index.html").as_uri())
             page.wait_for_selector("#pace svg", timeout=5000)
+        summary = page.locator("#beamSummary").inner_text()
+        assert "Auto fallbacks per probe 1/2" in summary and "15.0 s median" in summary
+        assert "1/2 (50%) verified" in summary and "1 blocked" in summary
+        page.locator("#beamDetails summary").click()
+        assert page.locator("#beamRows li").count() == 3
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         assert "After bbbbbbbbbbbb" in page.locator("#log").inner_text()
         assert "failure" in page.locator("#log").inner_text()
         assert page.locator("#log img").count() == 0
@@ -65,13 +77,13 @@ with sync_playwright() as p:
             (folder / "data.js").write_text("window.CAMPAIGN_DATA="+json.dumps(d))
             page.goto((folder / "index.html").as_uri())
             page.locator('[data-stream="API"]').click(timeout=5000)
-            assert page.locator("details").count() == 1
-            page.locator("details summary").click()
-            assert "services/api" in page.locator("details").inner_text()
+            assert page.locator("#all details").count() == 1
+            page.locator("#all details summary").click()
+            assert "services/api" in page.locator("#all details").inner_text()
             page.locator("#t-done").click()
-            assert page.locator("details").count() == 0
+            assert page.locator("#all details").count() == 0
             page.locator('.bar button[data-i="P3"]').click()
-            assert page.locator("details").count() == 5
+            assert page.locator("#all details").count() == 5
             assert page.locator('details[data-i="P3"]').get_attribute("open") is not None
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         assert not errors, errors
