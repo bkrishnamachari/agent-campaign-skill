@@ -257,3 +257,18 @@ python3 board.py handoff A three
 Give Y only the printed JSON, applicable instructions and a clean snapshot of the named seed. Keep private notes, chat, old worktrees and the board outside that workspace. Each attempt pins its starting revision. Later improvements seed future attempts. Preserve reachable commits in the repository. A tie retains the first result. Use positive incremental measured tokens per checkpoint across all attempts, including unsuccessful work since the preceding measurement. Omit the flag if unknown. Efficiency covers recorded intervals only and disappears for incomplete measurements.
 
 After stopping workers, retire every open attempt and update agent status before moving to review. Recheck the winner against current integration. Competing builders cannot approve it. A change in evaluation rules or owner requires reopening, which archives the search and invalidates dependent evidence. The board serializes writes and checks declared identities. The host must enforce workspace separation and inspect the evidence, including that each SHA passed the same fixed harness.
+
+## Lean Beam telemetry
+
+For Lean proof work, pass Auto (default), Off or Required in each worker brief. Have the coordinator record actual worker reports from the dashboard directory. Examples for an existing item TM1 follow.
+
+```sh
+python3 board.py beam TM1 lemmaA_1 auto beam verified 12.5 --search
+python3 board.py beam TM1 lemmaB_1 off direct failed 8
+python3 board.py beam TM1 lemmaC_1 auto fallback verified 16 --reason "sync timeout"
+python3 board.py beam TM1 lemmaD_1 required blocked blocked 2 --reason "missing toolchain"
+```
+
+Use a campaign-wide run ID starting with a letter followed by letters, digits, underscores or hyphens (96 characters maximum). Replay identical reports safely. Use a new ID for a new theorem attempt. Record measured wall seconds including setup, exploration and final checking. Mark verified only after independent checking. Use direct for Auto one-pass proofs or Off, beam for successful Beam interaction even if the proof later fails, and --used for Beam interaction before fallback or blockage. Use --search only when branching actually occurred. Keep reasons short and free of sensitive data.
+
+The CLI writes campaign.beam_runs keyed by run ID under the board lock. The panel appears with the first report. Usage counts attempts with successful Beam interaction. Auto fallback frequency divides fallbacks by Auto attempts that tried Beam. Verification and median seconds exclude blocked attempts. Total seconds include blockers and sum overlapping workers separately. These observations neither advance acceptance checks nor establish causal speedups.

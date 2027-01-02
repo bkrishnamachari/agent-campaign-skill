@@ -53,7 +53,7 @@ summary .id{color:var(--mid);font-weight:500}summary .s{font-size:14px;color:var
 #health p{margin:6px 0}.alerts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr));gap:8px;margin:12px 0}
 .alerts li{padding-left:10px;border-left:3px solid var(--hot);font-size:15px}
 #streams button,.body{overflow-wrap:anywhere;max-width:100%}
-</style></head><body>
+#beamDetails summary{display:block}#beamBox li{overflow-wrap:anywhere;display:block}#beamBox[hidden]{display:none}</style></head><body>
 <div id="gone" role="status" hidden></div>
 <main>
 <section class="band"><div class="in top">
@@ -67,6 +67,13 @@ summary .id{color:var(--mid);font-weight:500}summary .s{font-size:14px;color:var
 <p class="sub">How fast the agents use the plan, on the same time axis as the lines above. Each bar is the rate between two real readings. High bars under a flat line mean usage is going into work that isn’t getting finished.</p></div></div>
 <div><div id="limitBox" hidden><h3 style="margin-bottom:14px">Usage so far</h3><ul class="list" id="limits"></ul></div><h3 style="margin-bottom:14px">What moved it</h3><ul class="list" id="moves"></ul></div></div>
 <ul class="list" id="pr"></ul></div></section>
+<section class="band" id="beamBox" hidden><div class="in">
+<h2>Lean proof performance</h2><p id="beamSummary"></p>
+<div class="two"><div><h3>By execution path</h3><ul class="list" id="beamPaths"></ul></div>
+<div><h3>By requested mode</h3><ul class="list" id="beamModes"></ul></div></div>
+<p class="sub">Verification rates exclude blocked attempts. Times include setup and final checks. Each retry counts separately. Different theorem mixes can affect comparisons.</p>
+<details id="beamDetails"><summary>Attempt details</summary><ul class="list" id="beamRows"></ul></details>
+</div></section>
 <section class="band"><div class="in"><div id="agentBox" hidden><h2>Agents at work</h2><p id="agentSum"></p><ul id="agents"></ul></div><div class="two">
  <div><h2>Being worked on</h2><ul class="list" id="now"></ul></div>
  <div><h2>Needs you or blocked</h2><ul class="list" id="you"></ul></div>
@@ -102,6 +109,35 @@ function ciSamples(samples){
    `<p class="meta" style="overflow-wrap:anywhere">${i?'After':'Before'} <code title="${E(s.sha)}">${E(String(s.sha).slice(0,12))}</code>
    · ${E(s.timed)} timed · ${E(s.skipped)} skipped · last ${E(s.last)}
    · ${s.runs.map(r=>pr(r.url)+' '+E(r.conclusion)).join(' · ')}</p>`).join('');
+}
+function drawBeam(records){
+ const entries=Object.entries(records||{}).filter(([,r])=>r && Number.isFinite(r.seconds) && r.seconds>=0);
+ $('beamBox').hidden=!entries.length;
+ if(!entries.length)return;
+ const rows=entries.map(([,r])=>r), count=fn=>rows.filter(fn).length;
+ const rate=(n,d)=>d?n+'/'+d+' ('+Math.round(100*n/d)+'%)':'—';
+ const probes=count(r=>r.mode==='auto' && r.path!=='direct');
+ const stats=group=>{
+   const completed=group.filter(r=>r.result!=='blocked');
+   const verified=completed.filter(r=>r.result==='verified').length;
+   const times=completed.map(r=>r.seconds).sort((a,b)=>a-b), n=times.length;
+   const median=n?((times[(n-1)>>1]+times[n>>1])/2).toFixed(1)+' s':'—';
+   const total=group.reduce((s,r)=>s+r.seconds,0).toFixed(1);
+   return rate(verified,n)+' verified · '+(group.length-n)+' blocked · '+median+' median · '+total+' s total';
+ };
+ $('beamSummary').textContent=rows.length+' attempts · Beam used '+rate(count(r=>r.used),rows.length)
+   +' · Auto fallbacks per probe '+rate(count(r=>r.path==='fallback'),probes)
+   +' · Tree search '+count(r=>r.search)+' · '+stats(rows);
+ function groups(id,key,labels){
+   put(id,Object.entries(labels).map(([v,label])=>{
+     const g=rows.filter(r=>r[key]===v);
+     return g.length?'<li><strong>'+label+'</strong> '+stats(g)+'</li>':'';
+   }).join(''));
+ }
+ groups('beamPaths','path',{beam:'Beam',direct:'Direct',fallback:'Fallback',blocked:'Unavailable'});
+ groups('beamModes','mode',{auto:'Auto',off:'Off',required:'Required'});
+ put('beamRows',entries.map(([id,r])=>'<li>'+E([r.item,id,r.mode,r.path,r.result,r.seconds+' s',
+   r.used?'Beam used':'',r.search?'tree search':'',r.reason].filter(Boolean).join(' · '))+'</li>').join(''));
 }
 function draw(){
  window.drawHealth({camp,items,agents,now:now(),E,put,pr});
@@ -146,7 +182,7 @@ window.CAMPAIGN_SOURCE.subscribe(d=>{
  repos=Object.fromEntries(list(d.repos).map(x=>[x.id,x]));
  for(const i of items)repos[i.repo]??={id:i.repo,label:i.repo};
  logs=list(d.log).filter(x=>Date.parse(x.at)).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at));
- ready=true;warn('');draw();
+ ready=true;warn('');draw();drawBeam(camp.beam_runs);
 },m=>{warn(m);if(!ready)put('facts','<li>The list can’t load in this view.</li>')});
 setInterval(draw,6e4);
 }
