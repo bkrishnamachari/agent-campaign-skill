@@ -89,6 +89,16 @@ State the ground rules: agents merge to a shared branch (default `multi-agent`),
 
 Give each agent a brief that stands alone: its items, the user's own words, the facts from the survey marked as claims to check, and the rules for its role. Put the checking budget in word for word.
 
+**Optional Lean 4 proof work**
+
+When Beam is requested, record the choice in the campaign notes and carry it into each relevant proof brief on dispatch and resume. Include the following instructions, the worktree, target declaration and resource budget. If Fast Lean Prove is also active, use one shared search budget and session per worker. Charge speculative attempts to the existing allocation. Record the interface or fallback reason and final build evidence in the item log. Independent reviewers must rerun the saved proof outside Beam.
+
+**Optional [Lean Beam](https://github.com/leanprover/lean-beam).** Use only for Lean 4 proof development when the user requests Beam or an authorized campaign brief enables it. An explicit opt-out wins. Otherwise skip all probes. For example, “Use Lean Beam if available to repair this theorem.”
+
+- In the assigned worktree, use one available interface. With MCP, call `beam_version` and `lean_sync` with the absolute workspace root and target file. With the CLI, run `lean-beam --version` and `lean-beam doctor` from the project root, then sync the target using the installed version’s help. Verify readiness with the pinned toolchain. On incompatibility, missing tools, timeout or persistent errors, record the reason and continue with ordinary Lean checks. Do not install tools or change project pins implicitly.
+- Reuse the session for that worktree. Inspect the goal at the failing tactic. Try a direct repair with Beam’s `runAt` in the current file context before editing. If useful, compare independent alternatives from the same position, such as a specific rewrite and `simp only` with checked lemmas. Start serially and run at most two concurrently within the worker’s CPU, memory and time allowance. Inspect remaining goals and diagnostics. If attempts stall, identify the missing fact and reconsider the proof split.
+- Apply only the selected edit to the owned file. After changes, refresh edited dependencies and resync importers before trusting new goal states. Discard stale handles on edits or restart. Report whether Beam ran or fell back. Always check the saved theorem through the normal project build and inspect `#print axioms`. Preserve the exact statement and reject placeholders and new proof assumptions. Beam results alone never close a task.
+
 **Lead**
 - Finish all your items. Take the biggest open check first and try the bold route before the safe one. Follow the recovery thresholds below.
 - Run independent items side by side in separate worktrees, within the global cap. While something runs, move something else.
