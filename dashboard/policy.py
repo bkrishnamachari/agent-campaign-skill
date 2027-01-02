@@ -140,6 +140,8 @@ def monorepo_errors(data):
 
 
 def issues(data):
+    for key, item in data.get("items", {}).items():
+        yield from assurance_errors(key, item)
     camp = data["campaign"]
     if camp.get("mode", "full") not in ("full", "light", "monorepo"):
         yield "Unknown mode"
@@ -204,7 +206,7 @@ def reopen(data, key, reason, stamp):
         camp.setdefault("past_audits", []).append({**camp.pop("audit"), "until": stamp})
     for k in sorted(affected):
         i = data["items"][k]
-        if k != key and i["status"] == "todo" and not any(
+        if k != key and i["status"] == "todo" and "assurance" not in i and not any(
                 c.get("done") or c.get("steps") for c in i["checks"].values()):
             continue
         run = data.get("control", {}).get("runs", {}).pop(k, None)
@@ -219,6 +221,10 @@ def reopen(data, key, reason, stamp):
                 trial.setdefault("ended", stamp)
         history.append({**{a: b for a, b in i.items() if a != "history"},
                         "until": stamp, "reason": reason, "participants": participants})
+        for row in i.get("assurance", {}).values():
+            row["mutants"] = dict.fromkeys(row.get("mutants", {}))
+            for metric in (*ASSURANCE, "samples"):
+                row.pop(metric, None)
         for field in ("search", "verification", "verified_at", "baseline", "reviewer", "agent", "note", "started_at"):
             i.pop(field, None)
         i.update(status="blocked", ask=reason if k == key else f"Recheck after {key}: {reason}",
@@ -285,3 +291,59 @@ def allocation(data):
             reserved.extend(paths)
         queue.append(f"build {k}")
     return f"{free} free slots. Suggested next work: " + (", ".join(queue[:free]) or "none")
+
+
+ASSURANCE = ("proof", "witness", "coverage", "semantics", "human_review")
+
+
+def assurance_errors(key, item):
+    """Validate the evidence ledger. Proof checking happens in the linked build."""
+    if "assurance" not in item:
+        return
+    ledger = item["assurance"]
+    if not isinstance(ledger, dict) or not ledger:
+        yield f"{key}: expected one or more named claims"
+        return
+    for name, row in ledger.items():
+        label = f"{key}/{name}"
+        fields = {"domain", "spec_sha256", "commit", "mutants", "samples", *ASSURANCE}
+        if (not isinstance(name, str) or not name.strip() or not isinstance(row, dict)
+                or set(row) - fields or not isinstance(row.get("domain"), str)
+                or not row["domain"].strip() or not isinstance(row.get("spec_sha256"), str)
+                or not re.fullmatch("[a-f0-9]{64}", row["spec_sha256"])):
+            yield f"{label}: invalid claim, domain or frozen specification digest"
+            continue
+        commit = row.get("commit", "")
+        if not isinstance(commit, str) or not re.fullmatch("[a-f0-9]{40}([a-f0-9]{24})?", commit):
+            yield f"{label}: supply full evidence commit"
+        mutants = row.get("mutants", {})
+        if not isinstance(mutants, dict):
+            yield f"{label}: expected named mutants"
+            continue
+        for field in (*ASSURANCE, "samples"):
+            if field in row and not evidence_url(row[field]):
+                yield f"{label}: invalid {field} evidence"
+        for mutation, result in mutants.items():
+            if mutation.strip() and result is None:
+                continue
+            if (not mutation.strip() or not isinstance(result, dict)
+                    or set(result) != {"outcome", "evidence"}
+                    or result["outcome"] not in ("killed", "survived", "inconclusive")
+                    or not evidence_url(result["evidence"])):
+                yield f"{label}: invalid mutant {mutation}"
+        if item.get("status") == "done":
+            if commit != item.get("verification", {}).get("commit"):
+                yield f"{label}: assurance revision differs from integrated commit"
+            missing = set(ASSURANCE) - row.keys()
+            if missing:
+                yield f"{label}: missing {', '.join(sorted(missing))}"
+            if not mutants or any(not isinstance(m, dict) or m.get("outcome") != "killed"
+                                  for m in mutants.values()):
+                yield f"{label}: require a nonempty suite with all mutants detected"
+
+
+def evidence_url(value):
+    try:
+        return isinstance(value, str) and bool(link(value))
+    except ValueError:
+        return False

@@ -36,3 +36,27 @@ jobs:
           path: |
             /tmp/light.png
             /tmp/dark.png
+  assurance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: bkrishnamachari/specification-assurance
+          ref: 420e09d478581211eb2981c742ab062abe884aec
+          path: standalone
+          persist-credentials: false
+      - name: Exercise all modes and verify Lean adapter compatibility
+        run: |
+          python3 standalone/tests/smoke.py
+          cmp dashboard/assurance.py standalone/scripts/check_lean.py
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          export PATH="$HOME/.elan/bin:$PATH"
+          checker="$PWD/dashboard/assurance.py"
+          cd standalone/tests/lean
+          lake build Certificates
+          pin=$(python3 "$checker" plan.json)
+          python3 "$checker" plan.json --expected "$pin"
