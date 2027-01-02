@@ -5,6 +5,11 @@ description: Coordinate parallel AI agents in one large monorepo or across multi
 
 # Agent campaign v1.7
 
+## Specification assurance
+
+Invoke $specification-assurance for every formal campaign. Use prospective mode at enrollment, retrospective mode for existing work and continuous mode on each candidate against the trusted base lock. Reconcile the claim inventory with board.py assure records. Missing or stale assurance blocks formal acceptance. Preserve the dashboard evidence and independent review rules below. Use the [standalone skill](https://github.com/bkrishnamachari/specification-assurance) when installed. Otherwise follow the same checks manually and state which remain open.
+
+
 Take a long list of work, in a complex monorepo or across several repos, and close it out with parallel agents. The user stays almost entirely hands off, yet can see at any moment what is done, who is doing what, how fast usage is going, what is left and what needs them.
 
 Four habits carry a campaign:
