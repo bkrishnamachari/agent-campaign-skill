@@ -42,6 +42,42 @@ class Board(unittest.TestCase):
             self.assertEqual(self.path.read_bytes(), before)
         return result.stdout
 
+    def test_assurance(self):
+        self.prepare()
+        record = self.path.with_name("record.json")
+        cmd = f"assure A return {record}"
+        row = dict(domain="all bytes", spec_sha256="a"*64, commit="b"*40, proof=URL,
+                   witness=URL, samples=URL, semantics=URL, human_review=URL,
+                   mutants={"wrong": dict(outcome="survived", evidence=URL)})
+        def submit(fail=False):
+            record.write_text(json.dumps(row))
+            self.cmd(cmd, fail)
+        submit()
+        self.cmd("verify A " + PROOF, True)
+        row.update(commit="a"*40, coverage=URL)
+        submit()
+        self.cmd("verify A " + PROOF, True)
+        row["mutants"]["wrong"]["outcome"] = "killed"
+        row.pop("coverage")
+        submit()
+        self.cmd("verify A " + PROOF, True)
+        row.update(coverage=URL, commit="b"*40)
+        submit()
+        self.cmd("verify A " + PROOF, True)
+        row.update(commit="a"*40)
+        submit()
+        self.cmd("verify A " + PROOF)
+        self.cmd("reopen A --reason regression")
+        reset = self.read()["items"]["A"]["assurance"]["return"]
+        self.assertNotIn("proof", reset)
+        self.assertEqual(reset["mutants"], {"wrong": None})
+        row.update(domain="only zero")
+        submit(True)
+        row.update(domain="all bytes", mutants=[])
+        submit(True)
+        row.update(mutants={})
+        submit(True)
+
     def prepare(self, key="A"):
         self.cmd(f"pass {key} x --evidence {URL}")
         self.cmd(f"set {key} --status merged_shared --agent B --reviewer R --pr {URL}")

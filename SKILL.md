@@ -93,6 +93,8 @@ Give each agent a brief that stands alone: its items, the user's own words, the 
 
 Record the Beam mode (default Auto) in campaign notes and include it on dispatch and resume with the declaration, worktree, budget and instructions below. Share one session and search budget with Fast Lean Prove per worker. Count all speculative work against campaign capacity. Have reviewers independently rerun saved proofs outside Beam.
 
+**Specification assurance.** For formal verification campaigns, enroll each top-level claim before proof work with `board.py assure ITEM CLAIM record.json`. Follow [the assurance guide](ASSURANCE.md). Freeze the human-reviewed statement, independently defined domain and transitive dependencies. Require evidence of joint satisfiability, universal domain coverage, counterexamples to registered mutations, independent semantic validation and human review alongside proof closure. Check that recorded results match the integrated revision. Report samples separately, preserve inconclusive results, and reconcile unregistered claims in the final audit. Never infer coverage from a green build.
+
 **[Lean Beam](https://github.com/leanprover/lean-beam) for Lean 4 proof development.** Accept Auto (default), Off or Required, case insensitive. Follow the user’s explicit choice over an inherited brief. Leave build-only and review tasks on their normal path.
 
 - **Off** skips all Beam discovery and calls. **Auto** uses Beam for iterative work. Skip startup for a direct one-pass proof, then probe if a repair is needed. **Required** must successfully use Beam on the target even for a short proof. If unavailable or unusable, stop the affected proof, report the blocker and retain the work for resume. Never silently downgrade Required.

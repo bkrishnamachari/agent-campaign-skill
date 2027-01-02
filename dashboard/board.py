@@ -186,6 +186,7 @@ def main():
             command.add_argument(each)
         return command
 
+    add("assure", "item", "claim", "record")
     explore.commands(add)
     s = add("init", "title")
     s.add_argument("--mode", choices=["full", "light", "monorepo"], default="full")
@@ -345,6 +346,24 @@ def main():
                 policy.reopen(data, a.item, a.reason, stamp)
             elif item["status"] == "done":
                 sys.exit("Use reopen before editing a finished item")
+            elif a.do == "assure":
+                try:
+                    row = json.loads(Path(a.record).read_text(encoding="utf-8"))
+                except (OSError, ValueError) as exc:
+                    sys.exit(str(exc))
+                problems_found = list(policy.assurance_errors(a.item, {"assurance": {a.claim: row}}))
+                if problems_found:
+                    sys.exit("\n".join(problems_found))
+                ledger = item.setdefault("assurance", {})
+                old = ledger.get(a.claim)
+                if old and isinstance(row, dict):
+                    if any(old.get(k) != row.get(k) for k in ("domain", "spec_sha256")):
+                        sys.exit("Frozen domain or specification changed. Register a new item.")
+                    if not set(old.get("mutants", {})) <= set(row.get("mutants") or {}):
+                        sys.exit("Cannot drop registered mutants")
+                    item.setdefault("assurance_history", []).append(
+                        dict(claim=a.claim, record=old, until=stamp))
+                ledger[a.claim] = row
             elif a.do in explore.COMMANDS:
                 explore.apply(data, item, a, stamp)
                 if a.do == "handoff":
